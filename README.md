@@ -8,8 +8,6 @@ Hello! These types are intended to be used with [Typescript to Lua](https://type
 
 ### Usage
 
-For contributors, see [Check the types against Tabletop Simulator](scripts/README.md).
-
 1. Install these packages and make a `src` directory: 
 ```
 npm i tts-types typescript typescript-to-lua
