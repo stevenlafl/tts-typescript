@@ -41,13 +41,29 @@ const objectPages = {
   ...Object.fromEntries(behaviors.map((name) => [name, 'behavior/' + name.toLowerCase()])),
 };
 
+// Only the live probe has the value constructors and a block's Unity components.
+const extendedPages = {
+  base: 'base',
+  Debug: 'debug',
+  Global: 'object',
+  Color: 'color',
+  ColorStatic: 'color',
+  Vector: 'vector',
+  VectorStatic: 'vector',
+  Component: 'components/component',
+  GameObject: 'components/gameobject',
+  Material: 'components/material',
+};
+const allPages = { ...pages, ...objectPages, ...extendedPages };
+const snapshotVersion = 1;
+
 function isCallback(group, name) {
   return group === 'RPGFigurine' && ['onAttack', 'onHit'].includes(name);
 }
 
-function declarations() {
+function declarations(index = join(__dirname, '../index.d.ts')) {
   const options = { types: [], lib: ['lib.es2022.d.ts'], strict: true, noEmit: true };
-  const program = ts.createProgram([join(__dirname, '../index.d.ts')], options);
+  const program = ts.createProgram([index], options);
   const errors = ts.getPreEmitDiagnostics(program);
   if (errors.length) throw Error(ts.formatDiagnostics(errors, ts.createCompilerHost(options)));
   const checker = program.getTypeChecker();
@@ -70,17 +86,37 @@ function declarations() {
   const manager = named('Player');
   const player = named('Player', ts.SymbolFlags.Type);
   const object = named('GObject', ts.SymbolFlags.Type);
-  const owners = { manager, player, visualUI: named('VisualUI'), GObject: object };
+  const owners = {
+    manager,
+    player,
+    visualUI: named('VisualUI'),
+    GObject: object,
+    Color: named('Color', ts.SymbolFlags.Type),
+    ColorStatic: named('Color'),
+    Vector: named('Vector', ts.SymbolFlags.Type),
+    VectorStatic: named('Vector'),
+    Component: named('Component', ts.SymbolFlags.Type),
+    GameObject: named('GameObject', ts.SymbolFlags.Type),
+    Material: named('Material', ts.SymbolFlags.Type),
+  };
   const methods = {};
-  for (const key of Object.keys({ ...pages, ...objectPages })) {
+  for (const key of Object.keys(allPages)) {
     const member = object.getProperty(key);
     const receiver = behaviors.includes(key)
       ? member && checker.getNonNullableType(checker.getTypeOfSymbol(member))
       : owners[key] ?? named(key);
-    methods[key] = (receiver?.getProperties() ?? [])
-      // TTS augments JSON. Ignore parse and stringify from TypeScript's standard library.
+    const members =
+      key === 'base'
+        ? checker.getSymbolsInScope(program.getSourceFile(index), ts.SymbolFlags.Function)
+        : receiver?.getProperties() ?? [];
+    methods[key] = members
+      // Ignore the standard library and helper declarations from dependencies.
       .filter((m) =>
-        m.declarations?.some((d) => !program.isSourceFileDefaultLibrary(d.getSourceFile()))
+        m.declarations?.some(
+          (d) =>
+            !program.isSourceFileDefaultLibrary(d.getSourceFile()) &&
+            !program.isSourceFileFromExternalLibrary(d.getSourceFile())
+        )
       )
       .filter((m) => checker.getTypeOfSymbol(m).getCallSignatures().length > 0)
       .map((m) => m.name)
@@ -95,24 +131,29 @@ function declarations() {
     })
     .map((member) => member.name)
     .sort();
-  const devices = {};
-  const medium = manager.getProperty('Medium');
-  if (medium) {
-    for (const member of checker.getTypeOfSymbol(medium).getProperties()) {
+  // The enum can exist even when Player.Action is still declared as any.
+  function playerCodes(name) {
+    const property = manager.getProperty(name);
+    if (!property) return {};
+    const codes = {};
+    for (const member of checker.getTypeOfSymbol(property).getProperties()) {
       const type = checker.getTypeOfSymbol(member);
-      if (!type.isNumberLiteral()) throw Error(`Expected a numeric Player.Medium.${member.name}.`);
-      devices[member.name] = type.value;
+      if (!type.isNumberLiteral()) throw Error(`Expected a numeric Player.${name}.${member.name}.`);
+      codes[member.name] = type.value;
     }
+    return codes;
   }
   // Also work on checkouts from before PlayerColor and PlayerSeatColor were added.
   const all = colors('PlayerColor') ?? colors('ColorLiteral').filter((name) => name !== 'Nobody');
   const seats =
     colors('PlayerSeatColor') ?? all.filter((name) => !['Grey', 'Black'].includes(name));
   return {
+    version: snapshotVersion,
     seats,
     colors: all,
+    actions: playerCodes('Action'),
     addressable,
-    devices,
+    devices: playerCodes('Medium'),
     methods,
     behaviors: behaviors.filter((key) => object.getProperty(key)),
   };
@@ -134,7 +175,7 @@ function tts(args, input) {
 
 // Most TTS globals are userdata. Get candidates from the game's own API tables,
 // including names the declarations don't know yet, then verify them in Lua.
-function documentedMethods(page, run) {
+function documentedMethods(page, run, group) {
   const args = ['docs', 'read', page + '.md', '--set', 'api'];
   let chunk = run(args);
   let text = chunk.text;
@@ -143,14 +184,33 @@ function documentedMethods(page, run) {
     chunk = run([...args, '--offset', String(chunk.nextOffset), '--revision', chunk.revision]);
     text += chunk.text;
   }
-  return [...text.matchAll(/^([A-Za-z_]\w*)\(.*\).*\|/gm)].map((match) => match[1]);
+  const names = [];
+  if (group === 'Global') {
+    // Other object methods may resolve on Global but throw when called.
+    const section = text.split(/^###\s+Global Functions?[ \t]*\r?$/im)[1];
+    if (!section) throw Error('Missing Global function table in object.md.');
+    text = section.split(/^(?:#{1,3}\s|---\s*$)/m)[0];
+    names.push('getGUID', 'getObjects'); // Also verified by calling both in TTS.
+  }
+  for (const [, prefix, name] of text.matchAll(/^(?:(\w+[.:]))?([A-Za-z_]\w*)\(.*\).*\|/gm)) {
+    // The value types expose both vec:dot(other) and Vector.dot(vec, other).
+    if (prefix?.endsWith('.') && !group?.endsWith('Static')) continue;
+    if (['Vector', 'Color', 'tostring'].includes(name)) continue;
+    if (page === 'base' && name === 'class') continue;
+    names.push(name);
+  }
+  return names;
 }
 
 function script(methods, objects = false) {
   function lua(file) {
     return readFileSync(join(__dirname, file), 'utf8');
   }
-  const input = JSON.stringify({ methods, behaviors: objects ? behaviors : [] });
+  const input = JSON.stringify({
+    methods,
+    behaviors: objects ? behaviors : [],
+    version: objects ? snapshotVersion : undefined,
+  });
   return [
     `local probe = JSON.decode(${JSON.stringify(input)})`,
     'local sample',
@@ -162,7 +222,9 @@ function script(methods, objects = false) {
 function candidateMethods(groups, api, run) {
   const candidates = {};
   for (const [group, page] of Object.entries(groups)) {
-    candidates[group] = [...new Set([...api.methods[group], ...documentedMethods(page, run)])]
+    candidates[group] = [
+      ...new Set([...api.methods[group], ...documentedMethods(page, run, group)]),
+    ]
       .filter((name) => !isCallback(group, name))
       .sort();
   }
@@ -191,7 +253,11 @@ function inspect(groups, api, run = tts) {
   const args = ['--expect-table', tableId, 'lua', 'run', '--stdin'];
   const actual = JSON.parse(run(args, script(candidates, !!groups.GObject)).value);
   if (actual.error) throw Error(actual.error);
-  if (groups.GObject && !actual.behaviors) throw Error('Object inspection did not run.');
+  if (
+    groups.GObject &&
+    (!actual.behaviors || actual.version !== snapshotVersion || !actual.actions)
+  )
+    throw Error('Incomplete table inspection.');
   // TTS may encode a group with no methods as {}.
   for (const [key, names] of Object.entries(actual.methods)) {
     if (!Array.isArray(names) && Object.keys(names).length === 0) actual.methods[key] = [];
@@ -207,18 +273,42 @@ function differences(expected, observed) {
     for (const key of declared)
       if (!live.includes(key)) changes.push(`Missing at runtime: ${name}.${key}`);
   }
+  const legacy = observed.version === undefined;
+  if (legacy) {
+    if (
+      observed.actions ||
+      Object.keys(extendedPages).some((k) => Object.hasOwn(observed.methods, k))
+    ) {
+      throw Error('Missing snapshot version.');
+    }
+  } else if (observed.version !== snapshotVersion) {
+    throw Error(`Unsupported snapshot version ${observed.version}.`);
+  }
   for (const key of ['seats', 'colors', 'addressable']) compare(key, expected[key], observed[key]);
   if (observed.behaviors) compare('GObject', expected.behaviors, observed.behaviors);
-  else if (observed.objects || observed.methods.GObject)
+  else if (
+    !legacy ||
+    observed.objects ||
+    Object.keys(objectPages).some((k) => Object.hasOwn(observed.methods, k))
+  )
     throw Error('Missing object behaviors in snapshot.');
   for (const [group, names] of Object.entries(expected.methods)) {
-    // Older reports only covered globals.
-    if (!observed.behaviors && Object.hasOwn(objectPages, group)) continue;
+    if (legacy && Object.hasOwn(extendedPages, group)) continue;
+    if (legacy && !observed.behaviors && Object.hasOwn(objectPages, group)) continue;
     if (!Array.isArray(observed.methods[group])) throw Error(`Incomplete snapshot for ${group}.`);
     compare(group, names, observed.methods[group]);
   }
-  const codes = (devices) => Object.entries(devices).map(([name, value]) => `${name}=${value}`);
+  const codes = (values) =>
+    Object.entries(values).map(([name, value]) => {
+      if (!Number.isInteger(value)) throw Error(`Invalid code for ${name}.`);
+      return `${name}=${value}`;
+    });
   compare('Player.Medium', codes(expected.devices), codes(observed.devices));
+  if (!legacy) {
+    if (!observed.actions || !Object.keys(observed.actions).length)
+      throw Error('Missing Player.Action codes.');
+    compare('Player.Action', codes(expected.actions), codes(observed.actions));
+  }
   return changes;
 }
 
@@ -240,12 +330,12 @@ function main(args) {
     const globals = Object.fromEntries(Object.keys(pages).map((key) => [key, api.methods[key]]));
     return process.stdout.write(script(globals));
   }
-  const live = file
-    ? JSON.parse(readFileSync(file, 'utf8'))
-    : inspect({ ...pages, ...objectPages }, api);
+  const live = file ? JSON.parse(readFileSync(file, 'utf8')) : inspect(allPages, api);
   if (mode !== '--check') print(live);
-  else if (!live.behaviors)
-    console.error('This older snapshot only covers globals. Extract a new one to check objects.');
+  else if (live.version === undefined)
+    console.error(
+      'This older snapshot has partial coverage. Extract a new one to check all groups and player actions.'
+    );
   if (mode === '--extract') return;
   const changes = differences(api, live);
   if (changes.length) {

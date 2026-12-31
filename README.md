@@ -169,12 +169,16 @@ node scripts/check-api.cjs --extract > /tmp/tts-api.json
 node scripts/check-api.cjs --check /tmp/tts-api.json
 ```
 
-The game exposes player colors and device codes directly. For methods, the
-script combines names from the installed API reference and the declarations,
-then checks which ones resolve to functions in Lua. It spawns one sample
-at a time, records the behaviors it exposes and removes it. For example,
-both a deck and a bag expose `Container`. Custom PDFs and AssetBundles
-expose their methods before loading any files.
+The checker compares player colors, device codes and the numeric values in
+`Player.Action` with the declarations. It looks up methods by name using
+the installed API reference and the TypeScript declarations. For example,
+it checks that `a:dot(b)` and `Vector.dot(a, b)` give the same answer.
+It checks that `a:heading()` returns three numbers, `a:heading('z')` returns
+one and `color:set(...)` changes the color without returning a value.
+
+The checker spawns one object at a time and removes it after the test. For
+example, it inspects a block's mesh renderer, game object and material.
+Custom PDFs and AssetBundles expose their methods before loading any files.
 
 The checker also tries a few calls. It increments a counter from 41 to 42,
 reads back 3D text, checks contact and trigger registration, and verifies
@@ -182,9 +186,10 @@ the arguments passed to `Wait.collect`'s `on_add` callback. These cases
 cover specific inputs. Method discovery alone can't verify signatures or
 find names absent from both sources.
 
-For an offline test harness, `--types` prints the expected API and `--lua`
-prints the globals-only probe using the declared names. Run the tests with
-`node --test scripts/check-api.test.cjs`.
+The checker warns when you load an older, unversioned report. It compares
+only the groups that format covered. For offline tests, `--types` prints
+the expected API and `--lua` prints the original 16 global and player
+checks. Run the tests with `node --test scripts/check-api.test.cjs`.
 
 ### Contributing (TODO)
 

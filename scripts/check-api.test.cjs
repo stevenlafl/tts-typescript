@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const {
   candidateMethods,
   declarations,
@@ -83,7 +86,7 @@ test('an occupied table cannot produce a passing snapshot', () => {
 });
 
 test('compare object methods separately from the global API and script callbacks', () => {
-  const api = declarations();
+  const api = { ...declarations(), actions: { Copy: 0 } };
   assert.ok(api.methods.GObject.includes('getPosition'));
   assert.ok(api.methods.Counter.includes('increment'));
   assert.deepEqual(api.methods.Browser, []);
@@ -100,7 +103,104 @@ test('compare object methods separately from the global API and script callbacks
     () => differences(api, { ...api, behaviors: undefined }),
     /Missing object behaviors/
   );
-  const old = { ...api, methods: { manager: api.methods.manager } };
+  const old = {
+    ...api,
+    version: undefined,
+    actions: undefined,
+    methods: { manager: api.methods.manager },
+  };
   const expected = { ...old, methods: { ...old.methods, Counter: api.methods.Counter } };
   assert.deepEqual(differences(expected, { ...old, behaviors: undefined }), []);
+});
+
+test('check global functions, value types and Unity instances separately', () => {
+  const { methods } = declarations();
+  assert.ok(methods.base.includes('getObjects'));
+  assert.ok(!methods.base.includes('parseInt'));
+  assert.ok(methods.Color.includes('toString'));
+  assert.ok(methods.ColorStatic.includes('fromString'));
+  assert.ok(methods.Vector.includes('projectOnPlane'));
+  assert.ok(methods.VectorStatic.includes('between'));
+  assert.ok(methods.Global.includes('getSnapPoints'));
+  assert.ok(methods.Component.includes('getVars'));
+  assert.ok(methods.GameObject.includes('getMaterials'));
+  assert.ok(methods.Material.includes('set'));
+});
+
+test('read prefixed member names without probing constructors or special syntax', () => {
+  const groups = {
+    Vector: 'vector',
+    VectorStatic: 'vector',
+    Color: 'color',
+    base: 'base',
+    Global: 'object',
+  };
+  const methods = Object.fromEntries(Object.keys(groups).map((group) => [group, []]));
+  const docs = {
+    'vector.md': 'Vector(x,y,z) | ctor\nVector.new() | ctor\nvec1:dot(v) | number\ncopy() | vector',
+    'color.md': 'Color.fromHex(hex) | ctor\ncol:toString() | string\ntostring(col) | string',
+    'base.md': 'class(declaration) | table\ngetObjects() | table',
+    'object.md':
+      'getName() | string\n### Global Function\ngetSnapPoints() | table\n---\ngetData() | table',
+  };
+  const names = candidateMethods(groups, { methods }, (args) => ({ text: docs[args[2]] }));
+  assert.deepEqual(names.Vector, ['copy', 'dot']);
+  assert.deepEqual(names.VectorStatic, ['copy', 'dot', 'new']);
+  assert.deepEqual(names.Color, ['toString']);
+  assert.deepEqual(names.base, ['getObjects']);
+  assert.deepEqual(names.Global, ['getGUID', 'getObjects', 'getSnapPoints']);
+  assert.throws(
+    () => documentedMethods('object', () => ({ text: 'getName() | string' }), 'Global'),
+    /Missing Global/
+  );
+});
+
+test('read action codes through Player.Action even when the enum exists separately', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tts-action-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const index = join(dir, 'index.d.ts');
+  function fixture(actionType) {
+    writeFileSync(
+      index,
+      `
+      interface GObject {}
+      interface Player { seated: boolean }
+      type ColorLiteral = 'White' | 'Grey';
+      declare const enum PlayerAction { Copy = 0, Under = 14 }
+      declare var Player: { readonly Action: ${actionType} };
+    `
+    );
+    return declarations(index);
+  }
+  const api = fixture('{ readonly [K in keyof typeof PlayerAction]: (typeof PlayerAction)[K] }');
+  assert.deepEqual(api.actions, { Copy: 0, Under: 14 });
+  const untyped = fixture('any');
+  assert.deepEqual(untyped.actions, {});
+  assert.deepEqual(differences(untyped, api), [
+    'Missing declaration: Player.Action.Copy=0',
+    'Missing declaration: Player.Action.Under=14',
+  ]);
+  assert.throws(() => differences(api, { ...api, actions: { Copy: '0' } }), /Invalid code/);
+  const actions = { ...api.actions, Copy: 123 };
+  assert.deepEqual(differences(api, { ...api, actions }), [
+    'Missing declaration: Player.Action.Copy=123',
+    'Missing at runtime: Player.Action.Copy=0',
+  ]);
+});
+
+test('accept old reports but reject incomplete or unknown versions', () => {
+  const api = declarations();
+  const { version, actions, ...old } = api;
+  const methods = { ...api.methods };
+  delete methods.Material;
+  assert.throws(() => differences(api, old), /Missing snapshot version/);
+  assert.throws(() => differences(api, { ...api, version: version + 1 }), /Unsupported snapshot/);
+  assert.throws(() => differences(api, { ...api, methods }), /Incomplete snapshot for Material/);
+  assert.throws(() => differences(api, { ...old, version }), /Missing Player.Action/);
+  const legacy = { ...old, methods: { GObject: methods.GObject } };
+  const expected = {
+    ...api,
+    methods: { GObject: methods.GObject, Material: api.methods.Material },
+  };
+  assert.deepEqual(differences(expected, legacy), []);
 });

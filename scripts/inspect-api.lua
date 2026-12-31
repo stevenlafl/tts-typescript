@@ -24,11 +24,15 @@ local function record(group, receiver, nameOfObject)
 end
 for group, receiver in pairs(receivers) do record(group, receiver) end
 
-local objects, behaviors
+local objects, behaviors, actions
 if sample then
   local ok, result, groups = pcall(sample, record, probe.behaviors)
   if not ok then return JSON.encode({error = tostring(result)}) end
   objects, behaviors = result, groups
+  actions = {}
+  for key, value in pairs(Player.Action) do
+    if type(key) == 'string' and type(value) == 'number' then actions[key] = value end
+  end
 end
 
 local colors, seats, addressable, devices = Player.getColors(), {}, {}, {}
@@ -41,6 +45,7 @@ end
 for key, value in pairs(Player.Medium) do devices[key] = value end
 
 return JSON.encode({
+  version = probe.version, actions = actions,
   colors = colors, seats = seats, addressable = addressable, devices = devices,
   methods = methods, objects = objects, behaviors = behaviors,
 })

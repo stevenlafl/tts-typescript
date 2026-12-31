@@ -15,8 +15,12 @@ local fixtures = {
   'Custom_Assetbundle',
 }
 
-local function exercise(obj, name)
+local function exercise(obj, name, record)
   if name == 'BlockSquare' then
+    local renderer = assert(obj.getComponent('MeshRenderer'), 'No mesh renderer on block')
+    record('Component', renderer)
+    record('GameObject', assert(renderer.game_object, 'No renderer owner'))
+    record('Material', assert(obj.getMaterials()[1], 'No block material'))
     local settings = assert(obj.getBehavior(), 'A block must have gameplay settings')
     assert(obj.setBehavior(settings), 'Could not reapply the block settings')
     assert(obj.registerContacts() and obj.unregisterContacts(), 'Contact registration failed')
@@ -36,6 +40,29 @@ end
 
 sample = function(record, groups)
   assert(emptyTable(), 'Start from the TTS main menu or an empty table. No objects were spawned.')
+  record('base', _G)
+  record('Debug', Debug)
+  record('Global', Global)
+  local a, b = Vector(1, 2, 3), Vector(4, 5, 6)
+  local color = Color(1, 0, 0)
+  record('VectorStatic', Vector)
+  record('Vector', a)
+  record('ColorStatic', Color)
+  record('Color', color)
+
+  local function numbers(count, ...)
+    if select('#', ...) ~= count then return false end
+    for i = 1, count do
+      if type((select(i, ...))) ~= 'number' then return false end
+    end
+    return true
+  end
+  assert(numbers(3, a:heading()), 'Vector:heading() must return three numbers')
+  assert(numbers(1, a:heading('z')), 'Single-axis heading must return one number')
+  assert(a:dot(b) == 32 and Vector.dot(a, b) == 32, 'Unexpected vector dot product')
+  assert(select('#', color:set(0, 1, 0)) == 0 and color.g == 1,
+    'Color:set must update the color and return no values')
+
   local args
   local responses = Wait.collect({'A'}, function() end, function(...) args = {...} end)
   responses:add('A', 9, 10)
@@ -55,7 +82,7 @@ sample = function(record, groups)
           table.insert(found, group)
         end
       end
-      exercise(obj, name)
+      exercise(obj, name, record)
       objects[name] = found
     end)
     obj.destruct()
