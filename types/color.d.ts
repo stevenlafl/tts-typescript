@@ -1,7 +1,7 @@
-declare type ColorLiteral =
+/** The 16 player seats, excluding spectators and the Game Master. */
+declare type PlayerSeatColor =
   | 'White'
   | 'Brown'
-  | 'Black'
   | 'Red'
   | 'Orange'
   | 'Yellow'
@@ -10,9 +10,17 @@ declare type ColorLiteral =
   | 'Blue'
   | 'Purple'
   | 'Pink'
-  | 'Grey'
-  | 'Black'
-  | 'Nobody';
+  | 'Navy'
+  | 'Pine'
+  | 'Mint'
+  | 'Tan'
+  | 'Sky'
+  | 'Plum';
+
+/** Player.getColors() includes spectators (Grey) and the Game Master (Black). */
+declare type PlayerColor = PlayerSeatColor | 'Grey' | 'Black';
+
+declare type ColorLiteral = PlayerColor | 'Nobody';
 
 type ColorLiteralIgnoreCase = ColorLiteral | Uppercase<ColorLiteral> | Lowercase<ColorLiteral>
 

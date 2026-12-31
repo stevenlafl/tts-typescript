@@ -12,7 +12,7 @@ interface Player {
   /**
    * The player's Player Color. Read only.
    */
-  readonly color: ColorLiteral;
+  readonly color: PlayerColor;
 
   /**
    * If the player is the host. Read only.
@@ -23,6 +23,9 @@ interface Player {
    * The lift height for the player. This is how far an object is raised when held in a player's hand. Value is ranged 0 to 1. Can be -1 if player is not seated.
    */
   lift_height: number;
+
+  /** Compare with Player.Medium.Desktop or Player.Medium.VR. Empty seats return nil. */
+  readonly medium: PlayerMedium | undefined;
 
   /**
    * If the current player is promoted.
@@ -69,10 +72,10 @@ interface Player {
   /**
    * Changes player to this Player Color.
    *
-   * @param {ColorLiteral} player_color The Player Color seat to move the Player to.
+   * @param {PlayerColor} player_color The Player Color seat to move the Player to.
    * @returns {boolean} True if the Player Color was changed, false otherwise.
    */
-  changeColor(this: void, player_color: ColorLiteral): boolean;
+  changeColor(this: void, player_color: PlayerColor): boolean;
 
   /**
    * Clears a player's current selection.
@@ -88,6 +91,9 @@ interface Player {
    * @returns {boolean} True if the copy action was taken, false otherwise.
    */
   copy(this: void, objects: GObject[]): boolean;
+
+  /** Draws all stashed cards into the player's hand. */
+  drawHandStash(this: void): boolean;
 
   /**
    * Number of hand zones owned by this color.
@@ -146,6 +152,9 @@ interface Player {
    * @returns {GObject[]} The Objects the Player has selected.
    */
   getSelectedObjects(this: void): GObject[];
+
+  /** Whether the player's primary hand zone has a stash. */
+  hasHandStash(this: void): boolean;
 
   /**
    * Kicks Player out of the room.
@@ -209,6 +218,13 @@ interface Player {
   setCameraMode(this: void, camera_mode: 'ThirdPerson' | 'FirstPerson' | 'TopDown'): boolean;
 
   /**
+   * Positions the stash in the player's primary hand zone.
+   * @param position Each coordinate ranges from -1 to 1 within the zone.
+   * @param rotation_index The stash's rotation index.
+   */
+  setHandStashLocation(this: void, position: VectorInput, rotation_index: number): boolean;
+
+  /**
    * Sets transform elements of a hand zone.
    *
    * @param {TransformInput} parameters The Table of data to transform the hand zone with.
@@ -243,7 +259,7 @@ interface Player {
   showConfirmDialog(
     this: void,
     info: string,
-    callback: (this: void, player_color: ColorLiteral) => void
+    callback: (this: void, player_color: PlayerColor) => void
   ): boolean;
 
   /**
@@ -258,7 +274,7 @@ interface Player {
     this: void,
     description: string,
     default_text: string,
-    callback: (this: void, text: string, player_color: ColorLiteral) => void
+    callback: (this: void, text: string, player_color: PlayerColor) => void
   ): boolean;
 
   /**
@@ -273,7 +289,7 @@ interface Player {
     this: void,
     description: string,
     default_text: string,
-    callback: (this: void, text: string, player_color: ColorLiteral) => void
+    callback: (this: void, text: string, player_color: PlayerColor) => void
   ): boolean;
 
   /**
@@ -294,7 +310,7 @@ interface Player {
       this: void,
       selected_text: string,
       selected_index: number,
-      player_color: ColorLiteral
+      player_color: PlayerColor
     ) => void
   ): boolean;
 
@@ -308,7 +324,7 @@ interface Player {
   showColorDialog(
     this: void,
     default_color: ColorInput,
-    callback: (this: void, color: Color, player_color: ColorLiteral) => void
+    callback: (this: void, color: Color, player_color: PlayerColor) => void
   ): boolean;
 }
 
@@ -316,16 +332,16 @@ interface PlayerConstructor {
   /**
    * Returns a table of strings of every valid seat color at the current table. Returned colors are in the default order.
    *
-   * @returns {ColorLiteral[]} A table of strings of every valid seat color at the current table.
+   * @returns {PlayerColor[]} A table of strings of every valid seat color at the current table.
    */
-  getAvailableColors(this: void): ColorLiteral[];
+  getAvailableColors(this: void): PlayerColor[];
 
   /**
    * Returns a table of strings of every possible seat color. Returned colors are in the default order.
    *
-   * @returns {ColorLiteral[]} A table of strings of every possible seat color.
+   * @returns {PlayerColor[]} All player colors, including Grey and Black.
    */
-  getColors(this: void): ColorLiteral[];
+  getColors(this: void): PlayerColor[];
 
   /**
    * Returns a table of all Player instances.
@@ -346,9 +362,18 @@ interface PlayerConstructor {
    * The type is any beause it doesn't represent a list or value, instead 'LuaGlobalPlayer+LuaAction' which there is no type for
    */
   Action: any;
+
+  /** How a seated player is playing Tabletop Simulator. */
+  readonly Medium: {
+    readonly Desktop: 0;
+    readonly VR: 1;
+  };
 }
 
-declare var Player: PlayerConstructor & Record<ColorLiteral, Player>;
+declare type PlayerMedium = PlayerConstructor['Medium'][keyof PlayerConstructor['Medium']];
+
+/** Black identifies the Game Master. Use getSpectators() for Grey. */
+declare var Player: PlayerConstructor & Record<PlayerSeatColor | 'Black', Player>;
 
 declare const enum PlayerAction {
   Copy = 0,
