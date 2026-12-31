@@ -2,74 +2,77 @@
 
 interface Grid {}
 
+/**
+ * Cell shapes for `Grid.type`. For squares, choose `Rectangles` and set `sizeX` and `sizeY` equal.
+ *
+ * @see {@link https://api.tabletopsimulator.com/grid/#type | Grid type}
+ */
 declare const enum GridType {
   Rectangles = 1,
   HorizontalHexes = 2,
-  VerticalHexes = 3
+  VerticalHexes = 3,
 }
 
+/**
+ * Where pieces with `use_grid` enabled can snap.
+ *
+ * @see {@link https://api.tabletopsimulator.com/grid/#snapping | Grid snapping}
+ */
 declare const enum SnapMethod {
   Off = 1,
   Lines = 2,
   Center = 3,
-  Both = 4
+  Both = 4,
 }
 
+/**
+ * Settings shared by every object that uses the grid.
+ *
+ * @see {@link https://api.tabletopsimulator.com/grid/#member-variables | Grid settings}
+ */
 interface GridConstructor {
-  /**
-   * The type of the grid. 1 = Rectangles, 2 = Horizontal hexes, 3 = Vertical hexes.
-   */
+  /** Cell shape and hexagon orientation. */
   type: GridType;
 
-  /**
-   * Visibility of the grid lines.
-   */
+  /** Shows the grid lines. Set `snapping` separately to control how pieces move. */
   show_lines: boolean;
 
-  /**
-   * Color of the grid lines.
-   */
+  /** Line color. Use `opacity` to adjust how much of the board shows through. */
   color: Color;
 
-  /**
-   * Opacity of the grid lines.
-   */
+  /** Opacity of the grid lines. */
   opacity: number;
 
-  /**
-   * Thickness of the grid lines. false = Thin, true = Thick.
-   */
+  /** Draws thick lines when true and thin lines when false. */
   thick_lines: boolean;
 
-  /**
-   * Method of snapping objects to the grid. 1 = Off, 2 = Lines, 3 = Center, 4 = Both.
-   */
+  /** Snaps pieces to lines, cell centers or both. Use `SnapMethod.Off` for free placement. */
   snapping: SnapMethod;
 
-  /**
-   * X offset of the grid origin.
-   */
+  /** Horizontal offset of the grid origin. */
   offsetX: number;
 
-  /**
-   * Y offset of the grid origin.
-   */
+  /** Vertical offset of the grid origin within the grid plane. */
   offsetY: number;
 
-  /**
-   * Width of the grid cells.
-   */
+  /** Width of one cell. */
   sizeX: number;
 
-  /**
-   * Height of the grid cells.
-   */
+  /** Height of one cell. */
   sizeY: number;
 }
 
 /**
- * Grid, a static global class, controls the in-game grid. It allows you to manipulate the placement and appearance of the grid in the same way as the in-game interface.
+ * Aligns the grid with the board and controls where pieces snap.
  *
- * Example usage: Grid.show_lines = true.
+ * @example
+ * ```ts
+ * Grid.type = GridType.Rectangles;
+ * Grid.sizeX = 2;
+ * Grid.sizeY = 2;
+ * Grid.show_lines = true;
+ * Grid.snapping = SnapMethod.Center;
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/grid/ | Grid}
  */
 declare var Grid: GridConstructor;

@@ -1,50 +1,88 @@
 /// <reference path="./object.d.ts" />
+
 interface Tables {}
 
+/**
+ * Table selection and custom artwork controls on `Tables`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/tables/ | Tables}
+ */
 interface TablesConstructor {
   /**
-   * Returns the image URL of the current Custom Table, or nil if the current table is not a Custom Table.
+   * Returns the image URL for a custom table or `undefined` for a built-in table.
    *
-   * @returns {string} The image URL of the current Custom Table, or nil if the current table is not a Custom Table.
+   * @example
+   * ```ts
+   * const image = Tables.getCustomURL();
+   * if (image !== undefined) log(image, 'Table image');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/tables/#getcustomurl | getCustomURL}
    */
-  getCustomURL(this: void): string;
+  getCustomURL(this: void): string | undefined;
 
   /**
-   * Returns the current Table's name i.e. equivalent to getTableObject().name.
+   * Returns the table's internal name. For example, the Poker table returns `'Table_Poker'`.
    *
-   * @returns {AllTableNames} The current Table's name.
+   * @example
+   * ```ts
+   * if (Tables.getTable() !== 'Table_Poker') Tables.setTable('Poker');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/tables/#gettable | getTable}
    */
-  getTable(this: void): AllTableNames;
+  getTable(this: void): TableNames;
 
   /**
-   * Returns the current Table object.
+   * Returns the table itself so you can inspect its position or bounds.
    *
-   * @returns {GObject} The current Table object.
+   * @example
+   * ```ts
+   * const table = Tables.getTableObject();
+   * log(table.getBounds().size, 'Table dimensions');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/tables/#gettableobject | getTableObject}
    */
   getTableObject(this: void): GObject;
 
   /**
-   * Sets the image URL for the current Custom Table. Has no effect if the current Table is not a Custom Table.
+   * Changes the image on a custom table. Select a custom table first with `setTable`.
+   * Built-in tables ignore this call.
    *
-   * @param {string} url The image URL for the current Custom Table.
-   * @returns {boolean} True if the image URL was set, false otherwise.
+   * @example
+   * ```ts
+   * function changeMap(url: string) {
+   *   const table = Tables.getTable();
+   *   if (table !== 'Table_Custom' && table !== 'Table_Custom_Square') return false;
+   *   return Tables.setCustomURL(url);
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/tables/#setcustomurl | setCustomURL}
    */
   setCustomURL(this: void, url: string): boolean;
 
   /**
-   * Replaces the current Table with the Table matching the specified name.
+   * Replaces the table by its display name or the internal name from `getTable()`.
    *
-   * @param {AllTableNames} name The name of the Table to switch to.
-   * @returns {boolean} True if the Table was switched, false otherwise.
+   * @example
+   * ```ts
+   * if (Tables.getTable() === 'Table_None') Tables.setTable('Rectangle');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/tables/#settable | setTable}
    */
   setTable(this: void, name: AllTableNames): boolean;
 }
 
 /**
- * Tables is a global which provides the ability to interact with the Table object.
+ * Selects the playing surface and changes the artwork on custom tables.
+ *
+ * @see {@link https://api.tabletopsimulator.com/tables/ | Tables}
  */
 declare var Tables: TablesConstructor;
 
+/**
+ * Internal table names returned by `Tables.getTable()` and accepted by `Tables.setTable()`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/tables/#table-names | Table names}
+ */
 type TableNames =
   | 'Table_Circular'
   | 'Table_Custom'
@@ -58,6 +96,11 @@ type TableNames =
   | 'Table_RPG'
   | 'Table_Square';
 
+/**
+ * Display names accepted by `Tables.setTable()`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/tables/#human-readable-names | Display names}
+ */
 type HumanReadableNames =
   | 'Custom Rectangle'
   | 'Custom Square'
@@ -71,4 +114,5 @@ type HumanReadableNames =
   | 'Round Plastic'
   | 'Square';
 
+/** Either spelling accepted by `Tables.setTable()`, such as `'Round'` or `'Table_Circular'`. */
 type AllTableNames = TableNames | HumanReadableNames;

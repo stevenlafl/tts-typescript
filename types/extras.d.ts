@@ -1,124 +1,262 @@
 /// <reference path="./color.d.ts" />
 
-interface Global {}
+/**
+ * The game's Global script and its controls for the whole table.
+ * @see {@link https://api.tabletopsimulator.com/intro/#global-script | Global script}
+ */
+type Global = typeof Global;
+
+/**
+ * Methods shared by Global and individual objects. In an object script, `self` targets the object.
+ * @see {@link https://api.tabletopsimulator.com/object/#global-function | Global functions}
+ */
 interface GlobalConstructor {
-  /* Global Functions */
+  /** UI Builder document owned by this script. Use `UI` for legacy XML. */
+  readonly VisualUI: VisualUIConstructor;
 
   /**
-   * Add a Decal onto an object or the game world.
+   * Adds a decal without disturbing existing decals. Use world coordinates on Global
+   * and local coordinates on an object.
    *
-   * @important When using this function, the vector parameters (position, rotation) are relative to what the decal is being placed on. For example, if you put a decal at {0,0,0} on Global, it will attach to the center of the game room. If you do the same to an object, it will place the decal on the origin point of the object.
-   * @param {AddDecalParameters} parameters A Table of parameters used to determine how the function will act.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * Global.addDecal({
+   *   name: 'Start',
+   *   url: 'https://api.tabletopsimulator.com/img/TSIcon.png',
+   *   position: Vector(-4, 1, 0),
+   *   rotation: Vector(90, 0, 0),
+   *   scale: Vector(2, 2, 2),
+   * });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#adddecal | addDecal}
    */
   addDecal(this: void, parameters: AddDecalParameters): boolean;
 
   /**
-   * Used to call a Lua function on another entity.
+   * Runs a named function in another script and returns its result. Pass at most one argument.
+   * Pass a table, even `{}`, if you need to keep a copy of a table the function returns.
+   * Without a table argument, the other script still owns the returned table.
    *
-   * @param {string} func_name Function name you want to activate.
-   * @param {Record<string, any>} [func_params] A Table containing any data you want to pass to that function.
-   * @returns {any} Var is only returned if the function called has a return. Otherwise return is nil. See example.
+   * @example
+   * ```ts
+   * // From an object script, call getScore in Global.
+   * const score = Global.call<number>('getScore', { color: 'White' });
+   * if (typeof score === 'number') log(score, 'White');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#call | call}
    */
-  call(this: void, func_name: string, func_params?: Record<string, any>): any;
+  call<T = any>(this: void, func_name: string, func_params?: unknown): T | undefined;
 
   /**
-   * Returns information on all decals attached to this object or the world.
+   * Reads the decals on this object or the world. When there are none, TTS can return `undefined`.
    *
-   * @returns {AddDecalParameters[]} Returns a table of sub-tables, each sub-table representing one decal.
+   * @example
+   * ```ts
+   * for (const decal of Global.getDecals() ?? []) log(decal.position, decal.name);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#getdecals | getDecals}
    */
-  getDecals(this: void): Required<AddDecalParameters>[];
+  getDecals(this: void): Required<AddDecalParameters>[] | undefined;
 
   /**
-   * Get a Lua script as a string from the entity.
+   * Reads the Lua source attached to Global or an object. TTS converts CRLF line endings to LF.
    *
-   * @returns {string} The lua script.
+   * @example
+   * ```ts
+   * const scripted = getObjects().filter(obj => obj.getLuaScript() !== '');
+   * log(scripted.length, 'Objects with scripts');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#getluascript | getLuaScript}
    */
   getLuaScript(this: void): string;
 
   /**
-   * Returns a table representing a list of snap points.
+   * Lists this object's snap points in local coordinates. Global lists unattached points in world coordinates.
    *
-   * @returns {SnapPoint[]} The returned value is a list (numerically indexed table) of sub-tables, where each sub-table represents a snap point.
+   * @example
+   * ```ts
+   * const slots = Global.getSnapPoints().filter(point => point.tags.includes('Card'));
+   * log(slots.length, 'Card slots');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#getsnappoints | getSnapPoints}
    */
   getSnapPoints(this: void): Required<SnapPoint>[];
 
   /**
-   * Data value of a variable in another Object's script. Can only return a table.
+   * Reads a named Lua table from another script. Returns `undefined` if the table is missing.
+   * Use `getVar` for a single number, string or boolean.
    *
-   * @param {string} table_name Name of the table.
-   * @returns {any} The table.
+   * @example
+   * ```ts
+   * const scores = Global.getTable<Partial<Record<PlayerSeatColor, number>>>('scores');
+   * if (scores) log(scores.White, 'White score');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#gettable | getTable}
    */
-  getTable(this: void, table_name: string): any;
+  getTable<T extends object = any>(this: void, table_name: string): T | undefined;
 
   /**
-   * Data value of a variable in another entity's script. Cannot return a table.
+   * Reads a global variable in the target script. Returns `undefined` if the variable is missing.
+   * Use `getTable` for Lua tables.
    *
-   * @param {string} var_name Name of the variable.
-   * @returns {any} The variable.
+   * @example
+   * ```ts
+   * const round = Global.getVar<number>('round');
+   * if (typeof round === 'number') print(`Round ${round}`);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#getvar | getVar}
    */
-  getVar(this: void, var_name: string): any;
+  getVar<T = any>(this: void, var_name: string): T | undefined;
 
   /**
-   * Returns Table of data representing the current Vector Lines on this entity. See setVectorLines for table format.
+   * Reads the lines drawn on this object or the world. TTS can return `undefined` for an empty drawing.
    *
-   * @returns {VectorLine[] | undefined} The vector lines.
+   * @example
+   * ```ts
+   * const lines = Global.getVectorLines() ?? [];
+   * log(lines.length, 'Lines on the table');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#getvectorlines | getVectorLines}
    */
   getVectorLines(this: void): VectorLine[] | undefined;
 
   /**
-   * Sets which decals are on an object. This removes other decals already present, and can remove all decals as well.
+   * Replaces all decals on this object or the world. Pass `[]` to remove them all.
    *
-   * @important Using this function with an empty table will remove all decals from Global or the object it is used on. Global.setDecals({})
-   * @param {AddDecalParameters[]} parameters The main table, which will contain all of the sub-tables consisting of each decal's parameters.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * const decals = self.getDecals() ?? [];
+   * self.setDecals(decals.filter(decal => decal.name !== 'Damage'));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#setdecals | setDecals}
    */
   setDecals(this: void, parameters: AddDecalParameters[]): boolean;
 
   /**
-   * Input a string as an entity's Lua script. Generally only used after spawning a new Object.
+   * Replaces the stored Lua source. Reload an object to start its new script.
+   * Global runs new source at its next restart. Code that edits other scripts may need host approval.
    *
-   * @param {string} script The script.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * spawnObject({
+   *   type: 'BlockSquare',
+   *   position: Vector(0, 3, 0),
+   *   callback_function: block => {
+   *     if (block.setLuaScript('function onLoad() self.setName("Start") end')) block.reload();
+   *   },
+   * });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#setluascript | setLuaScript}
    */
   setLuaScript(this: void, script: string): boolean;
 
   /**
-   * Replaces existing snap points with the specified list of snap points.
+   * Replaces all snap points. To add one, include the existing points in the new list.
+   * Use world coordinates on Global and local coordinates on an object.
    *
-   * @param {SnapPoint[]} snap_points The snap points.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * Global.setSnapPoints([
+   *   ...Global.getSnapPoints(),
+   *   { position: { x: 3, y: 1, z: 0 }, tags: ['Card'] },
+   * ]);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#setsnappoints | setSnapPoints}
    */
-  setSnapPoints(this: void, snap_points: SnapPoint[]): boolean;
+  setSnapPoints(this: void, snap_points: SnapPoint<VectorInput>[]): boolean;
 
   /**
-   * Creates/updates a variable in another entity's script. Only used for tables.
+   * Creates or replaces a named Lua table in the target script. Use `setVar` for numbers and strings.
    *
-   * @param {string} func_name Name of the function.
-   * @param {Record<string, any>} data The data.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * Global.setTable('scores', { White: 3, Blue: 5 });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#settable | setTable}
    */
-  setTable(this: void, func_name: string, data: Record<string, any>): boolean;
+  setTable(this: void, table_name: string, data: Record<string, any>): boolean;
 
   /**
-   * Creates/updates a variable in another entity's script. Cannot set a table.
+   * Sets a global variable in the target script. Use `setTable` for a Lua table.
    *
-   * @param {string} func_name Name of the function.
-   * @param {any} data The data.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * Global.setVar('round', 2);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#setvar | setVar}
    */
-  setVar(this: void, func_name: string, data: any): boolean;
+  setVar(this: void, var_name: string, data: any): boolean;
 
   /**
-   * Spawns Vector Lines from a list of parameters on this entity.
+   * Replaces the drawing with connected point sequences.
+   * TTS keeps the previous lines and returns false for invalid data such as negative thickness.
    *
-   * @param {VectorLineParameter[]} parameters The parameters.
-   * @returns {boolean} True if it succeeds, false if it fails.
+   * @example
+   * ```ts
+   * Global.setVectorLines([
+   *   { points: [Vector(-3, 1, 0), Vector(3, 1, 0)], color: Color(1, 0, 0), thickness: 0.1 },
+   * ]);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#setvectorlines | setVectorLines}
    */
   setVectorLines(this: void, parameters: VectorLineParameter[]): boolean;
 }
-declare var Global: GlobalConstructor;
 
-//declare const _G: Record<string, any>;
+/**
+ * The shared Global script. Use it from object scripts to access the table's UI and settings.
+ * @see {@link https://api.tabletopsimulator.com/intro/#global-script | Global script}
+ */
+declare var Global: GlobalConstructor & {
+  /** Legacy XML interface for the whole table. */
+  readonly UI: UIConstructor;
 
-declare function type(obj: any): string;
+  /**
+   * Reads the identifier TTS uses for Global.
+   *
+   * @example
+   * ```ts
+   * log(Global.getGUID(), 'Global script ID');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/object/#getguid | getGUID}
+   */
+  getGUID(this: void): string;
+
+  /**
+   * Lists the live objects in the game world. The standalone {@link getObjects} works from any script.
+   *
+   * @example
+   * ```ts
+   * const zones = Global.getObjects().filter(obj => obj.type === 'Hand');
+   * log(zones.length, 'Hand zones');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/base/#getobjects | getObjects}
+   */
+  getObjects(this: void): GObject[];
+};
+
+/**
+ * Returns Lua's runtime type name for a value. An absent value has type `nil`.
+ *
+ * @example
+ * ```ts
+ * const value = Global.getVar('round');
+ * if (type(value) === 'nil') print('The round has not started.');
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/lua-in-tabletop-simulator/#lua-standard-libraries | Lua standard libraries}
+ */
+declare function type(this: void, obj: any): string;
+
+/** Script window debugger. In TTS, open Help > Scripting API > Debug. */
+declare var Debug: {
+  /**
+   * Pauses here in Debug or Parity Check mode. By default the Script window must be open.
+   * The breakpoint setting can force or suppress a stop. Default execution mode ignores this call.
+   *
+   * @example
+   * ```ts
+   * if (getObjectsWithTag('Start').length !== 1) Debug.breakpoint();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/overview/#in-game-lua-editor | In-game Lua editor}
+   */
+  breakpoint(this: void): void;
+};

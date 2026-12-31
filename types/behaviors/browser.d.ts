@@ -1,18 +1,16 @@
 /**
- * The Browser behavior is present on the Tablet Object.
+ * The web browser on a Tablet object.
+ *
+ * @example
+ * ```ts
+ * if (self.Browser) self.Browser.url = 'https://api.tabletopsimulator.com/';
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/behavior/browser/ | Browser}
  */
 interface Browser {
-  /**
-   * URL which currently wants to display.
-   */
+  /** The requested page address. Assign a URL to navigate there. */
   url: string;
 
-  /**
-   * The pixel width the browser is virtually rendering to.
-   */
+  /** Width in pixels at which the Tablet renders the page. */
   pixel_width: number;
 }
-
-interface BrowserConstructor {}
-
-declare var Browser: BrowserConstructor;

@@ -1,69 +1,96 @@
 interface Turns {}
 
+/**
+ * Settings and controls from the Turns menu.
+ * @see {@link https://api.tabletopsimulator.com/turns/ | Turns}
+ */
 interface TurnsConstructor {
-  /**
-   * Enable/disable the turns system.
-   */
+  /** Whether the game tracks whose turn it is. */
   enable: boolean;
 
-  /**
-   * If the turn order is automatic or custom. 1=auto, 2=custom.
-   */
+  /** Set to `TurnOrderType.Custom` to use the sequence in `Turns.order`. */
   type: TurnOrderType;
 
-  /**
-   * A table of strings, representing the player turn order.
-   */
+  /** Player colors in the configured turn sequence. */
   order: ColorLiteral[];
 
-  /**
-   * Enable/disable reversing turn rotation direction.
-   */
+  /** Advance through the turn order in reverse. */
   reverse_order: boolean;
 
-  /**
-   * Enable/disable skipping empty hands.
-   */
+  /** Skip players with empty hands. */
   skip_empty_hands: boolean;
 
-  /**
-   * Enable/disable the blocking of players ability to interact with Objects when it is not their turn.
-   */
+  /** Block players from interacting with objects outside their turn. TTS uses this spelling. */
   disable_interactations: boolean;
 
-  /**
-   * Enable/disable a player's ability to pass their turn to another.
-   */
+  /** Allow the active player to pass the turn to another player. */
   pass_turns: boolean;
 
-  /**
-   * The color of the Player who's turn it is.
-   */
-  turn_color: ColorLiteral;
+  /** Active player color. A new table can have no current turn. */
+  turn_color: ColorLiteral | undefined;
 
   /**
-   * Returns the Player Color string of the next player in the turn order.
+   * Ends the current turn. Check the active color again if a dialog delays the decision.
    *
-   * @returns {string} The Player Color string of the next player in the turn order.
+   * @example
+   * ```ts
+   * if (Turns.enable && Turns.turn_color === 'White') {
+   *   Player.White.showConfirmDialog('End your turn?', (color) => {
+   *     if (Turns.enable && Turns.turn_color === color) Turns.endTurn();
+   *   });
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/turns/#endturn | Turns.endTurn}
+   */
+  endTurn(this: void): boolean;
+
+  /**
+   * Lists player colors in the current turn order.
+   *
+   * @example
+   * ```ts
+   * printToAll(Turns.getTurnOrder().join(' > '));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/turns/#getturnorder | Turns.getTurnOrder}
+   */
+  getTurnOrder(this: void): PlayerColor[];
+
+  /**
+   * Looks ahead one turn without advancing play.
+   *
+   * @example
+   * ```ts
+   * if (Turns.enable) printToAll(`${Turns.getNextTurnColor()} goes next.`);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/turns/#getnextturncolor | Turns.getNextTurnColor}
    */
   getNextTurnColor(this: void): ColorLiteral;
 
   /**
-   * Returns the Player Color string of the previous player in the turn order.
+   * Finds the color before the active player in the turn order.
    *
-   * @returns {string} The Player Color string of the previous player in the turn order.
+   * @example
+   * ```ts
+   * if (Turns.enable && Turns.getPreviousTurnColor() === 'White') {
+   *   Player.White.print('Pass the dice to the active player.');
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/turns/#getpreviousturncolor | Turns.getPreviousTurnColor}
    */
   getPreviousTurnColor(this: void): ColorLiteral;
 }
 
+/**
+ * How TTS chooses the turn order.
+ * @see {@link https://api.tabletopsimulator.com/turns/#type | Turns.type}
+ */
 declare const enum TurnOrderType {
   Auto = 1,
-  Custom = 2
+  Custom = 2,
 }
 
 /**
- * Turns, a static global class, is the in-game turns system. It allows you to modify the player turns in the same way that the in-game Turns menu does.
- *
- * Example usage: Turns.reverse_order = true.
+ * Controls the turn sequence and the rules for acting out of turn.
+ * @see {@link https://api.tabletopsimulator.com/turns/ | Turns}
  */
 declare var Turns: TurnsConstructor;

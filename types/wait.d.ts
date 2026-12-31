@@ -1,14 +1,106 @@
 interface Wait {}
 
-interface WaitConstructor {
+/**
+ * Read string and number IDs by index. For object IDs, use `results.get(object)`.
+ * @see {@link https://api.tabletopsimulator.com/wait/#collect | Wait.collect}
+ */
+type WaitResults<Id extends AnyNotNil, Value> = [Id] extends [string | number]
+  ? Partial<Record<Id, Value>>
+  : ReadonlyLuaMap<Id, Value>;
+
+/**
+ * Tracks one response per ID. Call `add` and `reset` on the collection so TypeScriptToLua
+ * passes it as the Lua receiver.
+ * @see {@link https://api.tabletopsimulator.com/wait/#collect | Wait.collect}
+ */
+interface WaitCollection<Id extends AnyNotNil, Values extends unknown[]> {
+  /** The first value submitted for each ID that has responded so far. */
+  readonly results: WaitResults<Id, Values[0]>;
+
   /**
-   * Schedules a function to be executed after the specified condition has been met.
+   * Records a response. The final expected response triggers `on_finished`.
    *
-   * @param {callback} toRunFunc The function to be executed after the specified condition is met.
-   * @param {callback} conditionFunc The function that will be executed repeatedly, until it returns true (or the timeout is reached).
-   * @param {number} timeout The amount of time (in seconds) that may elapse before the scheduled function is cancelled. Defaults to never timing out.
-   * @param {callback} timeoutFunc The function that will be executed if the timeout is reached.
-   * @returns {number} A unique ID that may be used to stop the scheduled function before it runs.
+   * @example
+   * ```ts
+   * const picks = Wait.collect<GObject, [string]>([self], (results) => {
+   *   log(results.get(self));
+   * });
+   * Player.White.showInputDialog('Name this token', (name) => picks.add(self, name));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#collect | WaitCollection.add}
+   */
+  add(this: this, id: Id, ...values: Values): void;
+
+  /**
+   * Clears the responses so the same IDs can answer again with the same callbacks.
+   *
+   * @example
+   * ```ts
+   * const rolls = Wait.collect<'Red' | 'Blue', [number]>(['Red', 'Blue'], (scores) => log(scores));
+   * rolls.add('Red', 4);
+   * rolls.add('Blue', 4);
+   * if (rolls.results.Red === rolls.results.Blue) rolls.reset();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#collect | WaitCollection.reset}
+   */
+  reset(this: this): void;
+}
+
+/**
+ * Schedules callbacks and gathers responses from several sources.
+ * @see {@link https://api.tabletopsimulator.com/wait/ | Wait}
+ */
+interface WaitConstructor {
+  /** A response for this ID already exists. */
+  readonly COLLECT_DUPLICATE: 1;
+  /** The ID was missing from the list passed to `Wait.collect`. */
+  readonly COLLECT_UNKNOWN: 2;
+
+  /**
+   * Calls `on_finished` once every expected ID has responded. Give each participant a unique ID.
+   * In TTS 2.0, `on_add` receives just the values after the ID. Only the first value goes into
+   * `results`. For duplicate or unknown IDs, `on_error` receives the reason, ID and values.
+   *
+   * @example
+   * ```ts
+   * const bids = Wait.collect<'White' | 'Blue', [number, string]>(
+   *   ['White', 'Blue'],
+   *   (results) => log(results),
+   *   (amount, item) => log(amount, item)
+   * );
+   * bids.add('White', 5, 'Wool');
+   * bids.add('Blue', 3, 'Clay');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#collect | Wait.collect}
+   */
+  collect<Id extends AnyNotNil, Values extends unknown[] = unknown[]>(
+    this: void,
+    expected_ids: readonly Id[],
+    on_finished: (this: void, results: WaitResults<Id, Values[0]>) => void,
+    on_add?: (this: void, ...values: Values) => void,
+    on_error?: (
+      this: void,
+      reason: WaitConstructor['COLLECT_DUPLICATE' | 'COLLECT_UNKNOWN'],
+      id: unknown,
+      ...values: Values
+    ) => void
+  ): WaitCollection<Id, Values>;
+
+  /**
+   * Checks `conditionFunc` repeatedly and runs `toRunFunc` once it returns true.
+   * Set a timeout in seconds to give up and run `timeoutFunc` instead. By default there's no deadline.
+   *
+   * @returns The ID to pass to `Wait.stop`.
+   * @example
+   * ```ts
+   * Wait.condition(
+   *   () => Player.White.broadcast('Your seat is ready.'),
+   *   () => Player.White.seated,
+   *   30,
+   *   () => printToAll('White is still open.')
+   * );
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#condition | Wait.condition}
    */
   condition(
     this: void,
@@ -19,48 +111,62 @@ interface WaitConstructor {
   ): number;
 
   /**
-   * Schedules a function to be executed after the specified number of frames have elapsed.
+   * Runs the callback after the requested number of frames. Omit the count for the next frame.
    *
-   * @param {callback} toRunFunc The function to be executed after the specified number of frames have elapsed.
-   * @param {number} numberFrames The number of frames that must elapse before toRunFunc is executed.
-   * @returns {number} a unique ID that may be used to stop the scheduled function before it runs.
+   * @returns The ID to pass to `Wait.stop`.
+   * @example
+   * ```ts
+   * Wait.frames(() => log(Player.White.getSelectedObjects()));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#frames | Wait.frames}
    */
   frames(this: void, toRunFunc: (this: void) => void, numberFrames?: number): number;
 
   /**
-   * Cancels a Wait-scheduled function.
+   * Cancels one callback by the ID returned by `Wait.time`, `Wait.frames` or `Wait.condition`.
    *
-   * @param {number} id A wait ID (returned from Wait scheduling functions).
-   * @returns {boolean} True if the function was cancelled, false if it was not found.
+   * @example
+   * ```ts
+   * const reminder = Wait.time(() => Player.White.print('Ready to play?'), 20);
+   * Player.White.showConfirmDialog('Ready?', () => Wait.stop(reminder));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#stop | Wait.stop}
    */
   stop(this: void, id: number): boolean;
 
   /**
-   * Cancels all Wait-scheduled functions.
+   * Cancels all scheduled waits, including repeating timers. Use `Wait.stop` for one callback.
    *
-   * @warning You should be extremely careful using this function. Generally you should cancel individual scheduled functions with stop instead.
-   *
-   * @returns {void}
+   * @example
+   * ```ts
+   * Wait.time(() => printToAll('Round starts soon.'), 10);
+   * Wait.time(() => printToAll('Start!'), 15);
+   * Player.White.showConfirmDialog('Cancel all timers?', () => Wait.stopAll());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#stopall | Wait.stopAll}
    */
   stopAll(this: void): void;
 
   /**
-   * Schedules a function to be executed after the specified amount of time (in seconds) has elapsed.
+   * Runs the callback after a delay in seconds. The delay also applies between repetitions.
+   * The default is one call. Pass `-1` to repeat until canceled.
    *
-   * @param {callback} toRunFunc The function to be executed after the specified amount of time has elapsed.
-   * @param {number} seconds The amount of time that must elapse before toRunFunc is executed.
-   * @param {number} repetitions Number of times toRunFunc will be (re)scheduled. -1 is infinite repetitions. Defaults to 1.
-   * @returns {number} A unique ID that may be used to stop the scheduled function before it runs.
+   * @returns The ID to pass to `Wait.stop`.
+   * @example
+   * ```ts
+   * let secondsLeft = 3;
+   * Wait.time(() => {
+   *   secondsLeft -= 1;
+   *   broadcastToAll(secondsLeft === 0 ? 'Go!' : `${secondsLeft}`);
+   * }, 1, 3);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/wait/#time | Wait.time}
    */
-  time(
-    this: void,
-    toRunFunc: (this: void) => void,
-    seconds: number,
-    repetitions?: number
-  ): number;
+  time(this: void, toRunFunc: (this: void) => void, seconds: number, repetitions?: number): number;
 }
 
 /**
- * The Wait class is a static global class which allows you to schedule code (functions) to be executed later on.
+ * Schedules work without pausing the script. The line after a `Wait` call runs immediately.
+ * @see {@link https://api.tabletopsimulator.com/wait/ | Wait}
  */
 declare var Wait: WaitConstructor;

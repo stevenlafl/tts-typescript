@@ -2,7 +2,7 @@ function objectTest(script_state: string) {
   let obj = getAllObjects()[0];
   obj.alt_view_angle = Vector([0, 0, 0]);
 
-  let obj2 = GObject.new('x');
+  const obj2 = spawnObject({ type: 'BlockSquare' });
 
   obj2.UI.getXml();
 }

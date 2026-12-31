@@ -9,6 +9,7 @@
     "test": "tsc -p .",
     "lint": "prettier --check .",
     "lint:fix": "prettier --write .",
+    "posttest": "node scripts/check-examples.cjs",
     "preversion": "npm run build && npm test",
     "postversion": "git push && git push --tags"
   },

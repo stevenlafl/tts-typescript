@@ -1,51 +1,70 @@
 /**
- * The Clock behavior is present on the Digital Clock object.
+ * The Digital Clock can show the host's time, count up as a stopwatch or count down as a timer.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/clock/ | Clock}
  */
 interface Clock {
-  /**
-   * If the clock timer is paused.
-   */
+  /** Whether the clock is paused. */
   paused: boolean;
 
   /**
-   * Current time in stopwatch or timer mode. Clock mode returns 0. This function acts the same as Object's `getValue()`.
+   * Returns elapsed seconds on the stopwatch, remaining seconds on the timer, or 0 in clock mode.
    *
-   * @returns {number} The current time in seconds.
+   * @example
+   * ```ts
+   * const clock = self.Clock;
+   * if (clock) log(clock.getValue(), 'Seconds');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/clock/#getvalue | getValue}
    */
   getValue(this: void): number;
 
   /**
-   * Pauses/resumes a Clock in stopwatch or timer mode.
+   * Pauses or resumes the stopwatch or timer. Check {@link Clock.paused} before toggling.
    *
-   * @returns {boolean} `true` if the Clock was paused, `false` if it was resumed.
+   * @example
+   * ```ts
+   * const clock = self.Clock;
+   * if (clock && !clock.paused) clock.pauseStart();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/clock/#pausestart | pauseStart}
    */
   pauseStart(this: void): boolean;
 
   /**
-   * Switches clock to timer and sets countdown time. This function acts the same as Object's `setValue().`
+   * Sets a countdown in seconds and leaves it paused. Call {@link Clock.pauseStart} to begin.
    *
-   * If the Clock is not in timer mode, it will be switched. If it is in timer mode, it will be paused and the remaining time will be changed. This will not start the countdown on its own.
-   *
-   * @param {number} seconds How many seconds will be counted down.
-   * @returns {boolean} `true` if the Clock was switched to timer mode, `false` if it was already in timer mode.
+   * @example
+   * ```ts
+   * const clock = self.Clock;
+   * if (clock) {
+   *   clock.setValue(90);
+   *   clock.pauseStart();
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/clock/#setvalue | setValue}
    */
   setValue(this: void, seconds: number): boolean;
 
   /**
-   * Switches clock to display current time. It will clear any stopwatch or timer.
+   * Clears the timer or stopwatch and displays the host's current time.
    *
-   * @returns {boolean} `true` if the Clock was switched to current time mode, `false` if it was already in current time mode.
+   * @example
+   * ```ts
+   * self.Clock?.showCurrentTime();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/clock/#showcurrenttime | showCurrentTime}
    */
   showCurrentTime(this: void): boolean;
 
   /**
-   * Switches clock to stopwatch, setting time to 0. It will reset time if already in stopwatch mode.
+   * Starts counting up from zero. Calling this again resets the stopwatch.
    *
-   * @returns {boolean} `true` if the Clock was switched to stopwatch mode, `false` if it was already in stopwatch mode.
+   * @example
+   * ```ts
+   * self.Clock?.startStopwatch();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/clock/#startstopwatch | startStopwatch}
    */
   startStopwatch(this: void): boolean;
 }
-
-interface ClockConstructor {}
-
-declare var Clock: ClockConstructor;

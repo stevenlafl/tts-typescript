@@ -1,152 +1,126 @@
 /**
- * The LayoutZone behavior is present on Layout Zones.
+ * Controls how a Layout Zone groups and arranges the objects inside it.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/layoutzone/ | LayoutZone}
  */
 interface LayoutZone {
   /**
-   * Returns the layout zone's {@link LayoutZoneOptions[options}.
+   * Returns all current {@link LayoutZoneOptions}, including defaults for settings you left out.
    *
-   * @returns {Required<LayoutZoneOptions>} The layout zone's {@link LayoutZoneOptions[options]}.
+   * @example
+   * ```ts
+   * const zone = self.LayoutZone;
+   * if (zone) log(zone.getOptions().max_objects_per_new_group, 'New group size');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/layoutzone/#getoptions | getOptions}
    */
   getOptions(this: void): Required<LayoutZoneOptions>;
 
   /**
-   * Causes the layout zone to (re)layout.
+   * Rebuilds groups using `max_objects_per_new_group`.
+   * Call this after a drop if `manual_only` is on.
    *
-   * @returns {boolean} `true` if the layout zone was laid out, `false` otherwise.
+   * @example
+   * ```ts
+   * const zone = self.LayoutZone;
+   * if (zone?.getOptions().manual_only) zone.layout();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/layoutzone/#layout | layout}
    */
   layout(this: void): boolean;
 
   /**
-   * Sets the layout zone's {@link LayoutZoneOptions[options]}. If an option is not included in the table, then the zone's value for that option will remain unchanged.
+   * Changes only the options you supply.
+   * To regroup objects already in the zone, call {@link LayoutZone.layout}.
    *
-   * @param {LayoutZoneOptions} options The layout zone's {@link LayoutZoneOptions[options]}.
-   * @returns {boolean} `true` if the options were set, `false` otherwise.
+   * @example
+   * ```ts
+   * const zone = self.LayoutZone;
+   * if (zone) {
+   *   zone.setOptions({ manual_only: true, max_objects_per_new_group: 4 });
+   *   zone.layout();
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/layoutzone/#setoptions | setOptions}
    */
   setOptions(this: void, options: LayoutZoneOptions): boolean;
 }
 
-interface LayoutZoneConstructor {}
-
-declare var LayoutZone: LayoutZoneConstructor;
-
+/**
+ * Settings for {@link LayoutZone.setOptions}. {@link LayoutZone.getOptions} returns every field.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/layoutzone/#options | Layout Zone options}
+ */
 type LayoutZoneOptions = {
-  /**
-   * When moving an object from one full group to another, the object you drop on will be moved to the original group.
-   */
+  /** When moving between full groups, trade places with the object under the drop. */
   allow_swapping?: boolean;
 
-  /**
-   * Objects added to a group will be aligned up or right, different from the preceding object in the group. Used, for example, in trick-taking games to make counting easier.
-   */
+  /** Alternate between up and right within a group to make tricks easier to count. */
   alternate_direction?: boolean;
 
-  /**
-   * Sets the size of decks made by the layout zone when it combines newly added cards.
-   */
+  /** Number of cards per deck when `combine_into_decks` is on. */
   cards_per_deck?: number;
 
-  /**
-   * Whether cards added to the zone should be combined into decks. You may specify the number of cards per deck.
-   */
+  /** Combine incoming cards into decks of `cards_per_deck` cards. */
   combine_into_decks?: boolean;
 
-  /**
-   * The directions the groups in the zone expand into. This will determine the origin corner.
-   */
+  /** Direction in which groups fill the zone. This also sets the starting corner. */
   direction?: number;
 
-  /**
-   * How much horizontal space is inserted between groups.
-   */
+  /** Horizontal gap between groups. */
   horizontal_group_padding?: number;
 
-  /**
-   * How far each object in a group is moved horizontally from the previous object.
-   */
+  /** Horizontal offset between successive objects in a group. */
   horizontal_spread?: number;
 
-  /**
-   * When enabled, if ever a group is picked up or removed the rest of the layout will trigger to fill in the gap
-   */
+  /** Close the gap as soon as someone picks up or removes a group. */
   instant_refill?: boolean;
 
-  /**
-   * The zone will not automatically lay out objects: it must be triggered manually.
-   */
+  /** Wait for a call to {@link LayoutZone.layout} before arranging objects. */
   manual_only?: boolean;
 
-  /**
-   * Each group in the zone may not contain more than this number of objects.
-   */
+  /** Limit when adding to an existing group. Use 0 to let the available space set the limit. */
   max_objects_per_group?: number;
 
-  /**
-   * When new objects are added to a zone, they will be gathered into groups of this many objects.
-   */
+  /** Size limit for each new group. Use 0 to fit as many objects as the zone allows. */
   max_objects_per_new_group?: number;
 
-  /**
-   * The direction the objects within a group will expand into.
-   */
+  /** Direction in which objects spread within each group. */
   meld_direction?: number;
 
-  /**
-   * When enabled the sort order inside a group is reversed
-   */
+  /** Reverse the sort order within each group. */
   meld_reverse_sort?: boolean;
 
-  /**
-   * How groups are sorted internally.
-   */
+  /** Sort order for objects within each group. */
   meld_sort?: number;
 
-  /**
-   * When enabled all groups will be sorted when laid out, rather than only newly added groups.
-   */
+  /** Sort existing groups as well as new ones. */
   meld_sort_existing?: boolean;
 
-  /**
-   * Determines whether newly added objects are turned face-up or face-down.
-   */
+  /** Which side faces up when an object enters the zone. */
   new_object_facing?: number;
 
-  /**
-   * Objects will be randomized whenever they are laid out
-   */
+  /** Shuffle the objects each time the zone arranges them. */
   randomize?: boolean;
 
-  /**
-   * Decks added to the zone will be split into their individual cards.
-   */
+  /** Split incoming decks into individual cards. */
   split_added_decks?: boolean;
 
-  /**
-   * When picked up, cards above the grabbed card will also be lifted.
-   */
+  /** Picking up a card also lifts the cards above it. */
   sticky_cards?: boolean;
 
-  /**
-   * Face-Down objects dropped on zone will be laid out.
-   */
+  /** Arrange face-down objects dropped in the zone. */
   trigger_for_face_down?: boolean;
 
-  /**
-   * Face-Up objects dropped on zone will be laid out.
-   */
+  /** Arrange face-up objects dropped in the zone. */
   trigger_for_face_up?: boolean;
 
-  /**
-   * Non-card objects dropped on zone will be laid out
-   */
+  /** Include objects other than cards when dropped in the zone. */
   trigger_for_non_cards?: boolean;
 
-  /**
-   * How much vertical space is inserted between groups.
-   */
+  /** Vertical gap between groups. */
   vertical_group_padding?: number;
 
-  /**
-   * How far each object in a group is moved vertically from the previous object.
-   */
+  /** Vertical offset between successive objects in a group. */
   vertical_spread?: number;
 };

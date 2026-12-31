@@ -1,7 +1,9 @@
+/** Coordinate names for reading, setting or rotating around an axis. */
 type VectorLetterKeys = 'x' | 'y' | 'z';
+/** Lua indices 1, 2 and 3 correspond to x, y and z. */
 type VectorNumberKeys = 1 | 2 | 3;
-type VectorTuple = [number, number, number];
-type OrthoVectorTuple = [Vector, Vector, Vector];
+type VectorTuple = [x: number, y: number, z: number];
+type OrthoVectorTuple = [base: Vector, normal: Vector, binormal: Vector];
 
 type VectorLetters = {
   [key in VectorLetterKeys]?: number;
@@ -12,440 +14,875 @@ type VectorNumbers = {
 };
 
 type OrthoNormalizeTuple = {
-  base: Vector,
-  normal: Vector,
-  binormal: Vector
+  base: Vector;
+  normal: Vector;
+  binormal: Vector;
 };
 
-//type Vector = VectorLetters & VectorNumbers;
+/**
+ * A coordinate table. Pass it to `Vector(...)` when you need vector methods.
+ * @see {@link https://api.tabletopsimulator.com/types/#vector | Vector keys}
+ */
 interface VectorInput extends VectorLetters, VectorNumbers {}
 
-interface Vector extends VectorInput {
-
-  // Arithmetic operators
-
+/**
+ * A position, direction or rotation. Each coordinate has a name and a Lua index.
+ * For example, `point.y` and `point[2]` refer to the same value.
+ * Call `copy()` before an in-place operation to keep the original vector.
+ * @see {@link https://api.tabletopsimulator.com/vector/#element-access-summary | Vector}
+ */
+interface Vector extends Required<VectorInput> {
   /**
-   * Sets a component to value and returns self.
-   * 
-   * @param {VectorLetterKeys} k The component to set.
-   * @param {number} value The value to set the component to.
-   * @returns {this} self
+   * Changes one coordinate by name or by its Lua index, then returns this vector.
+   *
+   * @example
+   * ```ts
+   * const target = self.getPosition().setAt('y', 3);
+   * self.setPositionSmooth(target);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#setat | Vector.setAt}
    */
-  setAt(k: VectorLetterKeys, value: number): this;
+  setAt(k: VectorLetterKeys | VectorNumberKeys, value: number): this;
 
   /**
-   * Sets x, y, z components to given values and returns self.
-   * 
-   * @param {VectorTuple} args The values to set the components to.
-   * @returns {this} self
+   * Updates this vector in place. Pass `undefined` to keep a coordinate.
+   *
+   * @example
+   * ```ts
+   * const point = Vector(5, 1, 7);
+   * point.set(undefined, 4); // Now (5, 4, 7)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#set | Vector.set}
    */
   set(...args: Partial<VectorTuple>): this;
 
   /**
-   * Returns x, y, z components as three separate values.
-   * 
-   * @returns {VectorLetters} The components.
+   * Returns x, y and z as three Lua values. Destructure them in that order.
+   *
+   * @example
+   * ```ts
+   * const [x, y, z] = self.getPosition().get();
+   * self.setPosition(Vector(x, y + 1, z));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#get | Vector.get}
    */
   get(): LuaMultiReturn<VectorTuple>;
-  
+
   /**
-   * Returns a separate Vector with identical component values. 	
-   * 
-   * @returns {Vector} A new Vector
+   * Creates an independent vector. Change the copy to keep the original position.
+   *
+   * @example
+   * ```ts
+   * const start = self.getPosition();
+   * const raised = start.copy().add(Vector(0, 2, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#copy | Vector.copy}
    */
   copy(): Vector;
 
-  // Methods modifying self
   /**
-   * Adds components of otherVec to self.
-   * 
-   * @param {Vector} otherVec The vector to add to self.
-   * @returns {this} self
+   * Adds an offset to this vector in place and returns it.
+   *
+   * @example
+   * ```ts
+   * const above = self.getPosition().add(Vector(0, 1, 0));
+   * self.setPositionSmooth(above);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#add | Vector.add}
    */
   add(otherVec: Vector): this;
 
   /**
-   * Subtracts components of otherVec from self.
-   * 
-   * @param {VectorInput} otherVec The vector to subtract from self.
-   * @returns {this} self
+   * Subtracts the matching coordinates of `otherVec` from this vector in place.
+   *
+   * @example
+   * ```ts
+   * const offset = self.getPosition().sub(Vector(5, 1, 2));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#sub | Vector.sub}
    */
   sub(otherVec: Vector): this;
 
   /**
-   * Multiplies self-components by corresponding components from otherVec.
-   * 
-   * @param {Vector | number} otherVec If a number is passed, it will be used for all components.
-   * @returns {this} self
+   * Scales this vector in place. Pass a number for all axes or a vector for separate factors.
+   *
+   * @example
+   * ```ts
+   * const wider = self.getScale().scale(Vector(2, 1, 1));
+   * self.setScale(wider);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#scale | Vector.scale}
    */
   scale(vecOrNum: Vector | number): this;
 
   /**
-   * If self-magnitude is higher than provided limit, scale self-down to match it.
-   * 
-   * @param {number} num The limit to scale self to. 
-   * @returns {this} self
+   * Shortens this vector in place if its length exceeds the limit. Its direction stays the same.
+   *
+   * @example
+   * ```ts
+   * self.setVelocity(self.getVelocity().clamp(5));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#clamp | Vector.clamp}
    */
   clamp(num: number): this;
 
   /**
-   * Makes self-have a magnitude of 1.
-   * 
-   * @returns {this} self
+   * Gives a nonzero vector unit length in place. Use `normalized()` to keep the original.
+   *
+   * @example
+   * ```ts
+   * const direction = Vector(3, 0, 4);
+   * direction.normalize(); // Now (0.6, 0, 0.8)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#normalize | Vector.normalize}
    */
   normalize(): this;
 
   /**
-   * Make self into projection on another vector.
-   * 
-   * @param {Vector} otherVec The vector to project self on.
-   * @returns {this} self
+   * Replaces this vector with the component parallel to `otherVec`.
+   *
+   * @example
+   * ```ts
+   * const vertical = self.getVelocity().project(Vector(0, 1, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#project | Vector.project}
    */
   project(otherVec: Vector): this;
 
   /**
-   * Project self on a plane defined through a normal vector arg.
-   * 
-   * @param {Vector} otherVec The vector to project self on.
-   * @returns self
+   * Projects this vector onto a plane in place. Pass the direction perpendicular to the plane.
+   *
+   * @example
+   * ```ts
+   * const horizontal = self.getVelocity().projectOnPlane(Vector(0, 1, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#projectonplane | Vector.projectOnPlane}
    */
   projectOnPlane(otherVec: Vector): this;
-  
+
   /**
-   * Reflect self over a plane defined through a normal vector arg.
-   * 
-   * @param {Vector} otherVec The vector to reflect self over. 
-   * @returns self
+   * Reflects this vector in place across a plane. Pass the normal of the surface it hits.
+   *
+   * @example
+   * ```ts
+   * const bounce = Vector(3, -2, 0).reflect(Vector(0, 1, 0)); // (3, 2, 0)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#reflect | Vector.reflect}
    */
   reflect(otherVec: Vector): this;
 
   /**
-   * Multiply self-components by -1.
-   * 
-   * @returns {this} self
+   * Reverses this vector in place by negating each coordinate.
+   *
+   * @example
+   * ```ts
+   * self.setVelocity(self.getVelocity().inverse());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#inverse | Vector.inverse}
    */
   inverse(): this;
 
   /**
-   * Move self towards another vector, but only up to a provided distance limit.
-   * 
-   * @param {Vector} otherVec The vector to move self towards.
-   * @param {number} num The limit to move self to.
-   * @returns {this} self
+   * Updates this point by moving up to `num` units toward `otherVec` without overshooting.
+   *
+   * @example
+   * ```ts
+   * const step = self.getPosition().moveTowards(Vector(4, 2, 0), 0.5);
+   * self.setPosition(step);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#movetowards | Vector.moveTowards}
    */
   moveTowards(otherVec: Vector, num: number): this;
 
   /**
-   * Rotate self towards another vector, but only up to a provided angle limit.
-   * 
-   * @param {Vector} target The vector to rotate self towards.
-   * @param {number} maxAngle The limit to rotate self to.
-   * @returns {this} self
+   * Turns this vector toward `target` in place by up to `maxAngle` degrees.
+   * A negative angle turns it away.
+   *
+   * @example
+   * ```ts
+   * const direction = self.getTransformForward();
+   * direction.rotateTowards(Vector(1, 0, 1), 15);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#rotatetowards | Vector.rotateTowards}
    */
   rotateTowards(target: Vector, maxAngle: number): this;
 
   /**
-   * Same as rotateTowards, but only works correctly if `target` Vector is normalized. Less expensive than `rotateTowards`.
-   * 
-   * @param {Vector} target The vector to rotate self towards.
-   * @param {number} maxAngle The limit to rotate self to.
-   * @returns {this} self
+   * Turns this vector in place by up to `maxAngle` degrees. The target must have length 1.
+   *
+   * @example
+   * ```ts
+   * const target = Vector(2, 0, 1).normalized();
+   * const direction = self.getTransformForward().rotateTowardsUnit(target, 10);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#rotatetowardsunit | Vector.rotateTowardsUnit}
    */
   rotateTowardsUnit(target: Vector, maxAngle: number): this;
 
   /**
-   * Rotate a Vector `angle` degrees over given axis (can be `'x'`, `'y'`, `'z'`).
-   * 
-   * @param {string} axis The axis to rotate over. 
-   * @param {number} angle The angle to rotate by.
-   * @returns {this} self
+   * Rotates this vector in place around the chosen axis. The angle is in degrees.
+   *
+   * @example
+   * ```ts
+   * const side = self.getTransformForward().rotateOver('y', 90);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#rotateover | Vector.rotateOver}
    */
   rotateOver(axis: VectorLetterKeys, angle: number): this;
 
-  // Methods not modifying self
   /**
-   * Return a dot product of two vectors.
-   * 
-   * @param {Vector} vec2 The vector to dot with. 
-   * @returns {number} The dot product of the two vectors.
+   * Returns the dot product. It is positive when the angle between the vectors is under 90 degrees.
+   *
+   * @example
+   * ```ts
+   * const movingForward = self.getVelocity().dot(self.getTransformForward()) > 0;
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#dot | Vector.dot}
    */
   dot(vec2: Vector): number;
 
   /**
-   * Returns the length of this vector.
-   * 
-   * @returns {number} The magnitude of the vector.
+   * Returns the length of this vector. For a velocity, this gives the speed.
+   *
+   * @example
+   * ```ts
+   * const speed = self.getVelocity().magnitude();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#magnitude | Vector.magnitude}
    */
   magnitude(): number;
 
   /**
-   * Returns the squared length of this vector.
-   * 
-   * @returns {number} The squared magnitude of the vector.
+   * Returns the squared length. Compare it with a squared speed limit to skip the square root.
+   *
+   * @example
+   * ```ts
+   * const tooFast = self.getVelocity().sqrMagnitude() > 5 * 5;
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#sqrmagnitude | Vector.sqrMagnitude}
    */
   sqrMagnitude(): number;
 
   /**
-   * Returns distance between two points.
-   * 
-   * @param {Vector} p2 The vector to get the distance to.
-   * @returns {number} The distance between the two vectors.
+   * Measures the straight-line distance from this point to `p2`.
+   *
+   * @example
+   * ```ts
+   * const distance = self.getPosition().distance(Vector(0, 1, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#distance | Vector.distance}
    */
   distance(p2: Vector): number;
 
   /**
-   * Returns squared distance between two points.
-   * 
-   * @param {Vector} p2 The vector to get the squared distance to. 
-   * @returns 
+   * Returns the squared distance to `p2`. Compare it with the squared radius to check range.
+   *
+   * @example
+   * ```ts
+   * const inRange = self.getPosition().sqrDistance(Vector(4, 2, 1)) <= 3 * 3;
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#sqrdistance | Vector.sqrDistance}
    */
   sqrDistance(p2: Vector): number;
 
   /**
-   * Returns true if two vectors are approximately equal. The `margin` argument is optional and defaults to tolerating a difference of ~0.03 in both vector magnitude.
-   * 
-   * @param {Vector} vec2 The vector to compare to. 
-   * @param {number} margin The margin of error to allow.
-   * @returns 
+   * Checks whether two vectors are approximately equal. Set `margin` to adjust the tolerance.
+   *
+   * @example
+   * ```ts
+   * const atStart = self.getPosition().equals(Vector(2, 1, -3));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#equals | Vector.equals}
    */
   equals(vec2: Vector, margin?: number): boolean;
 
   /**
-   * Return string describing self, optional string prefix.
-   * 
-   * @param {string} prefix The prefix of return string.
-   * @returns {string} The string describing self.
+   * Formats the coordinates as one string with an optional label.
+   *
+   * @example
+   * ```ts
+   * print(self.getPosition().string('Start'));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#string | Vector.string}
    */
   string(prefix?: string): string;
 
   /**
-   * Return an angle between two vectors, in degrees [0, 180].
-   * 
-   * @param {Vector} vec2 The vector to get the angle to.
-   * @returns {number} The angle between the two vectors.
+   * Returns the smaller angle between two directions in degrees, from 0 to 180.
+   *
+   * @example
+   * ```ts
+   * const tilt = self.getTransformUp().angle(Vector(0, 1, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#angle | Vector.angle}
    */
   angle(vec2: Vector): number;
 
   /**
-   * Return a cross-product vector of two vectors.
-   * 
-   * @param {Vector} vec2 The vector to cross with. 
-   * @returns {Vector} The cross-product vector.
+   * Returns the cross product as a new vector. Reversing the inputs flips its direction.
+   *
+   * @example
+   * ```ts
+   * const right = Vector(0, 1, 0).cross(Vector(0, 0, 1)); // (1, 0, 0)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#cross | Vector.cross}
    */
   cross(vec2: Vector): Vector;
 
   /**
-   * Linearly interpolates between two points. Numeric arg [0, 1] is the fraction.
-   * 
-   * @param {Vector} p2 The vector to lerp to. 
-   * @param {number} t The fraction to lerp by. 
-   * @returns 
+   * Returns a point along the segment. Use `t = 0` for this point and `t = 1` for `p2`.
+   *
+   * @example
+   * ```ts
+   * const halfway = self.getPosition().lerp(Vector(5, 1, 0), 0.5);
+   * self.setPositionSmooth(halfway);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#lerp | Vector.lerp}
    */
   lerp(p2: Vector, t: number): Vector;
 
   /**
-   * Return a new vector that is normalized (length 1) version of self. 	
-   * 
-   * @returns {Vector} The normalized vector.
+   * Returns a unit vector in the same direction, leaving the original length intact.
+   *
+   * @example
+   * ```ts
+   * const offset = Vector(3, 0, 4);
+   * const direction = offset.normalized(); // offset still has length 5
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#normalized | Vector.normalized}
    */
   normalized(): Vector;
 
   /**
-   * Return three normalized vectors perpendicular to each other, first one being in the same dir as self. Return `base`, `normal`, `binormal` vectors.
-   * 
-   * @param {Vector} binormalPlanar Optional vector that will be used as a plane for binormal vector, and is guaranteed to be on a self-binormalPlanar plane.
-   * @returns {LuaMultiReturn<OrthoVectorTuple>} The three normalized vectors.
+   * Returns three mutually perpendicular unit vectors. The first follows this direction.
+   * Pass `binormalPlanar` to guide the orientation of the other two.
+   *
+   * @example
+   * ```ts
+   * const aim = Vector(1, 0, 2);
+   * const [base, normal, binormal] = aim.orthoNormalize(Vector(0, 1, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#orthonormalize | Vector.orthoNormalize}
    */
   orthoNormalize(binormalPlanar?: Vector): LuaMultiReturn<OrthoVectorTuple>;
 
   /**
-   * Returns an angle (In degrees) of rotation of Vector over all axis (`'x'`, `'y'`, `'z'`).
-   * 
-   * @param axis Optional axis to return angle for. If not specified, returns a table with all three angles.
-   * @returns { number | VectorTuple } The angle of rotation.
+   * Returns a new vector with `1/x`, `1/y` and `1/z`. A zero coordinate raises an error.
+   *
+   * @example
+   * ```ts
+   * const undoScale = Vector(2, 1, 4).reciprocal(); // (0.5, 1, 0.25)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#methods-not-modifying-self | Vector.reciprocal}
    */
-  heading(axis?: VectorLetterKeys): number | VectorTuple;
+  reciprocal(): Vector;
+
+  /**
+   * Returns three headings in degrees, one around each axis in x, y, z order.
+   *
+   * @example
+   * ```ts
+   * const [aroundX, aroundY, aroundZ] = self.getTransformForward().heading();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#heading | Vector.heading}
+   */
+  heading(): LuaMultiReturn<VectorTuple>;
+
+  /**
+   * Returns the heading in degrees around one axis. Use `y` for a heading along the tabletop.
+   *
+   * @example
+   * ```ts
+   * const yaw = self.getTransformForward().heading('y');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#heading | Vector.heading}
+   */
+  heading(axis: VectorLetterKeys): number;
 }
 
+/**
+ * Creates vectors and exposes their methods as functions. For example,
+ * `Vector.add(a, b)` changes `a`, just like `a.add(b)`.
+ * @see {@link https://api.tabletopsimulator.com/vector/#methods-summary | Vector methods}
+ */
 interface VectorConstructor {
   /**
-   * Return a vector with specified (x, y, z) components.
-   * 
-   * @param {number} x The x component of the vector.
-   * @param {number} y The y component of the vector.
-   * @param {number} z The z component of the vector.
-   * @returns {Vector} A vector with specified (x, y, z) components.
+   * Sets one coordinate of `vector` and returns it. Lua indices 1, 2 and 3 mean x, y and z.
+   *
+   * @example
+   * ```ts
+   * const point = Vector(5, 1, 2);
+   * Vector.setAt(point, 2, 4); // Now (5, 4, 2)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#setat | Vector.setAt}
+   */
+  setAt(
+    this: void,
+    vector: Vector,
+    key: VectorLetterKeys | VectorNumberKeys,
+    value: number
+  ): Vector;
+
+  /**
+   * Updates `vector` in place. Omitted coordinates and `undefined` keep their previous values.
+   *
+   * @example
+   * ```ts
+   * const spot = Vector(3, 5, 7);
+   * Vector.set(spot, 1, undefined, 2); // Now (1, 5, 2)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#set | Vector.set}
+   */
+  set(this: void, vector: Vector, ...args: Partial<VectorTuple>): Vector;
+
+  /**
+   * Unpacks `vector` into three Lua return values in x, y, z order.
+   *
+   * @example
+   * ```ts
+   * const [x, y, z] = Vector.get(self.getScale());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#get | Vector.get}
+   */
+  get(this: void, vector: Vector): LuaMultiReturn<VectorTuple>;
+
+  /**
+   * Creates a vector you can edit without changing `vector`.
+   *
+   * @example
+   * ```ts
+   * const origin = self.getPosition();
+   * const destination = Vector.copy(origin).setAt('z', 8);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#copy | Vector.copy}
+   */
+  copy(this: void, vector: Vector): Vector;
+
+  /**
+   * Adds `other` to `vector` in place and returns the updated vector.
+   *
+   * @example
+   * ```ts
+   * const target = self.getPosition();
+   * Vector.add(target, self.getTransformForward());
+   * self.setPositionSmooth(target);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#add | Vector.add}
+   */
+  add(this: void, vector: Vector, other: Vector): Vector;
+
+  /**
+   * Subtracts `other` from `vector` in place and returns the difference.
+   *
+   * @example
+   * ```ts
+   * const end = Vector(6, 1, 4);
+   * const delta = Vector.sub(end, Vector(2, 1, 1)); // end is now (4, 0, 3)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#sub | Vector.sub}
+   */
+  sub(this: void, vector: Vector, other: Vector): Vector;
+
+  /**
+   * Multiplies `vector` in place by one factor or by a separate factor for each axis.
+   *
+   * @example
+   * ```ts
+   * const velocity = self.getVelocity();
+   * self.setVelocity(Vector.scale(velocity, 0.5));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#scale | Vector.scale}
+   */
+  scale(this: void, vector: Vector, factor: Vector | number): Vector;
+
+  /**
+   * Caps the length of `vector` in place while preserving its direction.
+   *
+   * @example
+   * ```ts
+   * const offset = Vector(6, 0, 8);
+   * Vector.clamp(offset, 5); // Now (3, 0, 4)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#clamp | Vector.clamp}
+   */
+  clamp(this: void, vector: Vector, limit: number): Vector;
+
+  /**
+   * Scales a nonzero `vector` in place to length 1 and returns it.
+   *
+   * @example
+   * ```ts
+   * const aim = Vector(3, 0, 4);
+   * Vector.normalize(aim);
+   * self.setVelocity(aim);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#normalize | Vector.normalize}
+   */
+  normalize(this: void, vector: Vector): Vector;
+
+  /**
+   * Replaces `vector` with its projection along `other`.
+   *
+   * @example
+   * ```ts
+   * const velocity = self.getVelocity();
+   * const forwardPart = Vector.project(velocity, self.getTransformForward());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#project | Vector.project}
+   */
+  project(this: void, vector: Vector, other: Vector): Vector;
+
+  /**
+   * Removes the part of `vector` along the plane normal in place.
+   *
+   * @example
+   * ```ts
+   * const offset = Vector(4, 9, 2);
+   * Vector.projectOnPlane(offset, Vector(0, 1, 0)); // Now (4, 0, 2)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#projectonplane | Vector.projectOnPlane}
+   */
+  projectOnPlane(this: void, vector: Vector, normal: Vector): Vector;
+
+  /**
+   * Reflects `vector` in place. The second vector gives the surface normal.
+   *
+   * @example
+   * ```ts
+   * const bounce = Vector.reflect(self.getVelocity(), Vector(0, 1, 0));
+   * self.setVelocity(bounce);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#reflect | Vector.reflect}
+   */
+  reflect(this: void, vector: Vector, other: Vector): Vector;
+
+  /**
+   * Reverses the direction of `vector` in place without changing its length.
+   *
+   * @example
+   * ```ts
+   * const backward = Vector.inverse(self.getTransformForward());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#inverse | Vector.inverse}
+   */
+  inverse(this: void, vector: Vector): Vector;
+
+  /**
+   * Updates `vector` by moving it toward `target` by at most `distance` units.
+   *
+   * @example
+   * ```ts
+   * const point = Vector(1, 2, 3);
+   * Vector.moveTowards(point, Vector(1, 2, 4), 2); // Stops at (1, 2, 4)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#movetowards | Vector.moveTowards}
+   */
+  moveTowards(this: void, vector: Vector, target: Vector, distance: number): Vector;
+
+  /**
+   * Turns `vector` toward `target` in place by up to `maxAngle` degrees.
+   *
+   * @example
+   * ```ts
+   * const aim = Vector(0, 0, 1);
+   * Vector.rotateTowards(aim, Vector(1, 0, 0), 30);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#rotatetowards | Vector.rotateTowards}
+   */
+  rotateTowards(this: void, vector: Vector, target: Vector, maxAngle: number): Vector;
+
+  /**
+   * Turns `vector` in place toward a unit vector. Set `maxAngle` in degrees.
+   *
+   * @example
+   * ```ts
+   * const direction = self.getTransformForward();
+   * Vector.rotateTowardsUnit(direction, Vector(1, 0, 0), 5);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#rotatetowardsunit | Vector.rotateTowardsUnit}
+   */
+  rotateTowardsUnit(this: void, vector: Vector, target: Vector, maxAngle: number): Vector;
+
+  /**
+   * Rotates `vector` in place by `angle` degrees around x, y or z.
+   *
+   * @example
+   * ```ts
+   * const offset = Vector(0, 0, 3);
+   * Vector.rotateOver(offset, 'y', 90); // Now (3, 0, 0)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#rotateover | Vector.rotateOver}
+   */
+  rotateOver(this: void, vector: Vector, axis: VectorLetterKeys, angle: number): Vector;
+
+  /**
+   * Builds a 3D vector from x, y and z. Positive y points up in world space.
+   *
+   * @example
+   * ```ts
+   * const aboveCenter = Vector(0, 3, 0);
+   * self.setPositionSmooth(aboveCenter);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#constructors-summary | Vector}
    */
   (this: void, x: number, y: number, z: number): Vector;
 
   /**
-   * Return a vector with x/y/z or 1/2/3 components from source table (x/y/z first).
-   * 
-   * @param {VectorInput} t A table with x/y/z or 1/2/3 components.
-   * @returns {Vector} A vector with x/y/z or 1/2/3 components.
+   * Reads a coordinate table. Named coordinates take precedence over numeric keys.
+   *
+   * @example
+   * ```ts
+   * const target = Vector({ x: 4, y: 1, z: -2 });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#constructors-summary | Vector}
    */
   (this: void, t: VectorInput): Vector;
 
   /**
-   * Return a vector with specified (x, y, z) components.
-   * 
-   * @param {VectorTuple} t A tuple with x/y/z components.
-   * @returns {Vector} A vector from tuple.
+   * Creates a vector from a tuple in x, y, z order.
+   *
+   * @example
+   * ```ts
+   * const offset = Vector([0, 2, 0]);
+   * self.setPosition(self.getPosition().add(offset));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#constructors-summary | Vector}
    */
   (this: void, t: VectorTuple): Vector;
 
   /**
-   * Same as Vector(...).
+   * Creates the same vector as `Vector(...)` from three coordinates or one table.
    *
-   * @param {number} x The x component of the vector.
-   * @param {number} y The y component of the vector.
-   * @param {number} z The z component of the vector.
-   * @returns {Vector} A vector with specified (x, y, z) components.
+   * @example
+   * ```ts
+   * const corner = Vector.new(-5, 1, 3);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#constructors-summary | Vector.new}
    */
   new: (this: void, x: number | VectorInput | VectorTuple, y?: number, z?: number) => Vector;
 
   /**
-   * Returns a vector that is made from the smallest components of two vectors.
+   * Builds a new vector from the smaller value on each axis.
    *
-   * @param {Vector} vec1 The first vector.
-   * @param {Vector} vec2 The second vector.
-   * @returns {Vector} A vector that is made from the smallest components of two vectors.
+   * @example
+   * ```ts
+   * const low = Vector.min(Vector(4, 1, 2), Vector(-4, 3, 5)); // (-4, 1, 2)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#vectormin | Vector.min}
    */
   min(this: void, vec1: Vector, vec2: Vector): Vector;
 
   /**
-   * Returns a vector that is made from the largest components of two vectors.
+   * Builds a new vector from the larger value on each axis.
    *
-   * @param {Vector} vec1 The first vector.
-   * @param {Vector} vec2 The second vector.
-   * @returns {Vector} A vector that is made from the largest components of two vectors.
+   * @example
+   * ```ts
+   * const high = Vector.max(Vector(4, 1, 2), Vector(-4, 3, 5)); // (4, 3, 5)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#vectormax | Vector.max}
    */
   max(this: void, vec1: Vector, vec2: Vector): Vector;
 
   /**
-   * Return a vector pointing from vec1 to vec2.
+   * Returns the offset from `vector1` to `vector2` without changing either point.
    *
-   * @param {Vector} vec1 The first vector.
-   * @param {Vector} vec2 The second vector.
-   * @returns {Vector} A vector pointing from vec1 to vec2.
+   * @example
+   * ```ts
+   * const start = Vector(1, 2, 3);
+   * const offset = Vector.between(start, Vector(4, 2, 1)); // (3, 0, -2)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#vectorbetween | Vector.between}
    */
   between(this: void, vector1: Vector, vector2: Vector): Vector;
 
-  // Methods not modifying self
   /**
-   * Return a dot product of two vectors.
-   * 
-   * @param {Vector} vec1 The vector to dot with.
-   * @param {Vector} vec2 The vector to dot with. 
-   * @returns {number} The dot product of the two vectors.
+   * Returns the dot product. For unit vectors it ranges from -1 for opposite directions
+   * to 1 for matching directions.
+   *
+   * @example
+   * ```ts
+   * const alignment = Vector.dot(self.getTransformUp(), Vector(0, 1, 0));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#dot | Vector.dot}
    */
   dot(this: void, vec1: Vector, vec2: Vector): number;
 
   /**
-   * Returns the length of this vector.
-   * 
-   * @param {Vector} vec1 The vector to get the magnitude of.
-   * @returns {number} The magnitude of the vector.
+   * Returns the length of `vec1`.
+   *
+   * @example
+   * ```ts
+   * const length = Vector.magnitude(Vector(3, 0, 4)); // 5
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#magnitude | Vector.magnitude}
    */
   magnitude(this: void, vec1: Vector): number;
 
   /**
-   * Returns the squared length of this vector.
-   * 
-   * @param {Vector} vec1 The vector to get the squared magnitude of.
-   * @returns {number} The squared magnitude of the vector.
+   * Sums the squares of all three coordinates.
+   *
+   * @example
+   * ```ts
+   * const lengthSquared = Vector.sqrMagnitude(Vector(3, 0, 4)); // 25
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#sqrmagnitude | Vector.sqrMagnitude}
    */
   sqrMagnitude(this: void, vec1: Vector): number;
 
   /**
-   * Returns distance between two points.
-   * 
-   * @param {Vector} p1 The vector to get the distance from.
-   * @param {Vector} p2 The vector to get the distance to.
-   * @returns {number} The distance between the two vectors.
+   * Measures the straight-line distance between two points.
+   *
+   * @example
+   * ```ts
+   * const start = Vector(2, 1, 3);
+   * const distance = Vector.distance(start, Vector(5, 1, 7)); // 5
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#distance | Vector.distance}
    */
   distance(this: void, p1: Vector, p2: Vector): number;
 
   /**
-   * Returns squared distance between two points.
-   * 
-   * @param {Vector} p1 The vector to get the squared distance from.
-   * @param {Vector} p2 The vector to get the squared distance to. 
-   * @returns 
+   * Returns the squared distance between two points. Compare it with the square of a range limit.
+   *
+   * @example
+   * ```ts
+   * const target = Vector(6, 1, 0);
+   * const nearby = Vector.sqrDistance(self.getPosition(), target) <= 2 * 2;
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#sqrdistance | Vector.sqrDistance}
    */
   sqrDistance(this: void, p1: Vector, p2: Vector): number;
 
   /**
-   * Returns true if two vectors are approximately equal. The `margin` argument is optional and defaults to tolerating a difference of ~0.03 in both vector magnitude.
-   * 
-   * @param {Vector} vec1 The vector to compare from.
-   * @param {Vector} vec2 The vector to compare to. 
-   * @param {number} margin The margin of error to allow.
-   * @returns 
+   * Compares two vectors with an optional tolerance for small differences.
+   *
+   * @example
+   * ```ts
+   * const near = Vector.equals(Vector(1, 2, 3), Vector(1, 2, 3.01)); // true
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#equals | Vector.equals}
    */
   equals(this: void, vec1: Vector, vec2: Vector, margin?: number): boolean;
 
   /**
-   * Return string describing self, optional string prefix.
-   * 
-   * @param {Vector} vec1 The vector to get the string of.
-   * @param {string} prefix The prefix of return string.
-   * @returns {string} The string describing self.
+   * Formats the vector and optional label as a single string.
+   *
+   * @example
+   * ```ts
+   * print(Vector.string(self.getVelocity(), 'Velocity'));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#string | Vector.string}
    */
   string(this: void, vec1: Vector, prefix?: string): string;
 
   /**
-   * Return an angle between two vectors, in degrees [0, 180].
-   * 
-   * @param {Vector} vec1 The vector to get the angle from.
-   * @param {Vector} vec2 The vector to get the angle to.
-   * @returns {number} The angle between the two vectors.
+   * Returns the unsigned angle between two directions, in degrees up to 180.
+   *
+   * @example
+   * ```ts
+   * const turn = Vector.angle(Vector(0, 0, 1), Vector(1, 0, 0)); // 90
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#angle | Vector.angle}
    */
   angle(this: void, vec1: Vector, vec2: Vector): number;
 
   /**
-   * Return a cross-product vector of two vectors.
-   * 
-   * @param {Vector} vec1 The vector to cross with.
-   * @param {Vector} vec2 The vector to cross with. 
-   * @returns {Vector} The cross-product vector.
+   * Returns the cross product. For nonparallel vectors it points perpendicular to both inputs.
+   *
+   * @example
+   * ```ts
+   * const edgeA = Vector(2, 0, 0);
+   * const edgeB = Vector(0, 0, 3);
+   * const normal = Vector.cross(edgeA, edgeB).normalized();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#cross | Vector.cross}
    */
   cross(this: void, vec1: Vector, vec2: Vector): Vector;
 
   /**
-   * Linearly interpolates between two points. Numeric arg [0, 1] is the fraction.
-   * 
-   * @param {Vector} p1 The vector to lerp from.
-   * @param {Vector} p2 The vector to lerp to. 
-   * @param {number} t The fraction to lerp by. 
-   * @returns 
+   * Interpolates between `p1` and `p2`. A fraction of 0 gives `p1` and 1 gives `p2`.
+   *
+   * @example
+   * ```ts
+   * const quarter = Vector.lerp(Vector(2, 1, 0), Vector(10, 1, 0), 0.25); // (4, 1, 0)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#lerp | Vector.lerp}
    */
   lerp(this: void, p1: Vector, p2: Vector, t: number): Vector;
 
   /**
-   * Return a new vector that is normalized (length 1) version of self. 	
-   * 
-   * @param {Vector} vec1 The vector to normalize.
-   * @returns {Vector} The normalized vector.
+   * Makes a unit vector in the direction of `vec1` without changing `vec1`.
+   *
+   * @example
+   * ```ts
+   * const route = Vector(6, 0, 8);
+   * const direction = Vector.normalized(route); // (0.6, 0, 0.8)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#normalized | Vector.normalized}
    */
   normalized(this: void, vec1: Vector): Vector;
 
   /**
-   * Return three normalized vectors perpendicular to each other, first one being in the same dir as self. Return `base`, `normal`, `binormal` vectors.
-   * 
-   * @param {Vector} vec1 The vector to get the orthogonal vectors of.
-   * @param {Vector} binormalPlanar Optional vector that will be used as a plane for binormal vector, and is guaranteed to be on a self-binormalPlanar plane.
-   * @returns {LuaMultiReturn<OrthoVectorTuple>} The three normalized vectors.
+   * Builds three perpendicular unit vectors, starting with the direction of `vec1`.
+   * The optional second input guides how the other axes turn around that direction.
+   *
+   * @example
+   * ```ts
+   * const axis = self.getTransformForward();
+   * const [base, normal, binormal] = Vector.orthoNormalize(axis);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#orthonormalize | Vector.orthoNormalize}
    */
-  orthoNormalize(this: void, vec1: Vector, binormalPlanar?: Vector): LuaMultiReturn<OrthoVectorTuple>;
+  orthoNormalize(
+    this: void,
+    vec1: Vector,
+    binormalPlanar?: Vector
+  ): LuaMultiReturn<OrthoVectorTuple>;
 
   /**
-   * Returns an angle (In degrees) of rotation of Vector over all axis (`'x'`, `'y'`, `'z'`).
-   * 
-   * @param {Vector} vec1 The vector to get the angle of rotation of.
-   * @param {string} axis Optional axis to return angle for. If not specified, returns a table with all three angles.
-   * @returns { number | VectorTuple } The angle of rotation.
+   * Divides 1 by each coordinate and returns a new vector. All three coordinates must be nonzero.
+   *
+   * @example
+   * ```ts
+   * const scale = Vector(2, 4, 1);
+   * const unscaled = Vector(6, 8, 1).scale(Vector.reciprocal(scale)); // (3, 2, 1)
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#methods-not-modifying-self | Vector.reciprocal}
    */
-  heading(this: void, vec1: Vector, axis?: VectorLetterKeys): number | VectorTuple;
+  reciprocal(this: void, vec1: Vector): Vector;
+
+  /**
+   * Returns the headings around x, y and z as three separate angles in degrees.
+   *
+   * @example
+   * ```ts
+   * const [aroundX, aroundY, aroundZ] = Vector.heading(Vector(1, 2, 3));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#heading | Vector.heading}
+   */
+  heading(this: void, vec1: Vector): LuaMultiReturn<VectorTuple>;
+
+  /**
+   * Returns one angle in degrees around the requested axis.
+   *
+   * @example
+   * ```ts
+   * const yaw = Vector.heading(Vector(1, 0, 1), 'y');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/vector/#heading | Vector.heading}
+   */
+  heading(this: void, vec1: Vector, axis: VectorLetterKeys): number;
 }
+
+/**
+ * Creates 3D vectors. TypeScriptToLua compiles `point.add(offset)` to `point:add(offset)`
+ * and keeps `Vector.add(point, offset)` as a dot call.
+ *
+ * @example
+ * ```ts
+ * const target = self.getPosition().add(Vector(0, 2, 0));
+ * self.setPositionSmooth(target);
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/vector/ | Vector}
+ */
 declare var Vector: VectorConstructor;

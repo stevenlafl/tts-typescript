@@ -1,19 +1,20 @@
 /// <reference path="../player.d.ts" />
 
 /**
- * The Container behavior is present on Container objects such as Bags, Stacks and Decks.
+ * Search controls for bags, decks and stacks.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/container/ | Container}
  */
 interface Container {
   /**
-   * Activate search window for player, optionally limited to top N cards
+   * Opens the search window for one player.
+   * On a deck, `max_card` limits the search to that many cards from the top.
    *
-   * @param {Player} player The player to show the Search window to.
-   * @param {number} max_card Optional maximum number of cards to show.
-   * @returns {boolean} True if the search window was shown, false otherwise.
+   * @example
+   * ```ts
+   * if (Player.White.seated) self.Container?.search(Player.White, 3);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/container/#search | search}
    */
-  search(this: void, player: ColorLiteral, max_card?: number): boolean;
+  search(this: void, player: Player, max_card?: number): boolean;
 }
-
-interface ContainerConstructor {}
-
-declare var Container: ContainerConstructor;

@@ -1,30 +1,44 @@
 /**
- * The static global JSON class provides the ability to encode/decode data into JSON strings. This is largely used by the onSave() event function, but has other potential applications as well. The JSON class can be used on any String, Int, Float or Table. You call these functions like this: JSON.encode(...).
+ * Use JSON to pass structured data from `onSave` to `onLoad`.
+ * Store an object's GUID in the data and look it up with {@link getObjectFromGUID} after loading.
  *
- * @warning This class does not work with Object references. Use the Object's GUID instead.
+ * @see {@link https://api.tabletopsimulator.com/json/ | JSON}
  */
 interface JSON {
   /**
-   * Value obtained from the encoded string. Can return a number, string or Table.
+   * Decodes JSON text into a Lua value. Check the shape of data from another script
+   * or a previous version of your save before using it. The type argument only gives
+   * the editor your expected shape. It doesn't validate the input at runtime.
    *
-   * @param {string} json_string A String that is decoded, generally created by {@link encode}(...) or {@link encode_pretty}(...).
-   * @return {any} Value obtained from the encoded string. Can return a number, string or Table.
+   * @example
+   * ```ts
+   * const state = JSON.decode<{ round: number }>('{"round":3}');
+   * if (typeof state?.round === 'number') log(state.round);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/json/#decode | JSON.decode}
    */
-  decode(this: void, json_string: string): any;
+  decode<T = any>(this: void, json_string: string): T | undefined;
 
   /**
-   * Encodes data from a number, string or Table into a JSON string.
+   * Writes a value or table as compact JSON. Use GUIDs for game objects.
    *
-   * @param {any} data A Var, either String, Int, Float or Table, to encode as a string.
-   * @return {string} The encoded JSON string.
+   * @example
+   * ```ts
+   * const script: typeof globalThis & { onSave?: (this: void) => string } = globalThis;
+   * script.onSave = () => JSON.encode({ round: 3, marker: self.getGUID() });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/json/#encode | JSON.encode}
    */
   encode(this: void, data: any): string;
 
   /**
-   * Same as {@link encode}(...) but this version is slightly less efficient but is easier to read.
+   * Formats JSON with indentation so you can inspect nested tables in the log.
    *
-   * @param {any} data A Var, either String, Int, Float or Table, to encode as a string.
-   * @return {string} The encoded JSON string.
+   * @example
+   * ```ts
+   * log(JSON.encode_pretty({ scores: { White: 3, Blue: 5 } }));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/json/#encode_pretty | JSON.encode_pretty}
    */
   encode_pretty(this: void, data: any): string;
 }

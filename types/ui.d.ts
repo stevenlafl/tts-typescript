@@ -1,173 +1,242 @@
+/**
+ * Reads and edits legacy XML while the game runs. Use `UI` for the screen
+ * and `self.UI` for the object that owns the script. Edits leave the XML in
+ * the editor intact. Keep persistent state in `onSave` and rebuild in `onLoad`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/ui/ | XML UI}
+ * @see {@link VisualUI} for UI Builder documents.
+ */
 interface UIConstructor {
   /**
-   * Indicates whether (the server) has finished loading all UI custom assets.
+   * True while the server loads this UI. After replacing the XML, wait for
+   * `loading` to become false before reading the new elements.
+   *
+   * @see {@link https://api.tabletopsimulator.com/ui/#loading | UI.loading}
    */
   loading: boolean;
 
   /**
-   * Obtains the value of a specified attribute of a UI element. What it returns will typically be a string or a number.
+   * Reads one XML attribute by element ID. Check for a missing value before using it.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @param {string} attribute  The name of the attribute you wish to get the value of.
-   * @returns {string | undefined} The value of the attribute.
+   * @example
+   * ```ts
+   * const color = UI.getAttribute('round', 'color');
+   * if (color !== undefined) UI.setAttribute('phase', 'color', color);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#getattribute | UI.getAttribute}
    */
   getAttribute(this: void, id: string, attribute: string): string | undefined;
 
   /**
-   * Returns the attributes and their values of a UI element. It only returns the attributes (and values) for elements that have had those attributes set by the user.
+   * Reads the attributes set explicitly on an element. Defaults may be absent.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @returns {Record<string, string | undefined>} A table of attributes and their values.
+   * @example
+   * ```ts
+   * const label = self.UI.getAttributes('score');
+   * log({ color: label.color, fontSize: label.fontSize });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#getattributes | UI.getAttributes}
    */
   getAttributes(this: void, id: string): Record<string, string | undefined>;
 
   /**
-   * Returns a table/array of custom assets.
+   * Lists the custom images available to this XML UI by name and URL.
    *
-   * @returns {CustomAsset[]} A table/array of custom assets.
+   * @example
+   * ```ts
+   * for (const asset of UI.getCustomAssets()) log(asset.url, asset.name);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#getcustomassets | UI.getCustomAssets}
    */
   getCustomAssets(this: void): CustomAsset[];
 
   /**
-   * Obtains the value between elements tags, like: <Text>ValueToGet</Text>
+   * Reads the text between an element's tags. For a `text` attribute, use {@link UI.getAttribute}.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @returns {string | undefined} The value between elements tags.
+   * @example
+   * ```ts
+   * // <Text id="phase">Trading</Text>
+   * const phase = UI.getValue('phase');
+   * if (phase !== undefined) log(phase);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#getvalue | UI.getValue}
    */
   getValue(this: void, id: string): string | undefined;
 
   /**
-   * Returns the contents of the current UI formatted as XML.
+   * Returns the current XML, including changes made since the game loaded.
    *
-   * @returns {string} The contents of the current UI formatted as XML.
+   * @example
+   * ```ts
+   * if (!self.UI.loading) log(self.UI.getXml());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#getxml | UI.getXml}
    */
   getXml(this: void): string;
 
   /**
-   * Returns the contents of the current UI formatted as a table.
+   * Returns the current XML as a tree. Each top-level element has its own array entry.
    *
-   * @returns {XMLData[]} The contents of the current UI formatted as a table.
+   * @example
+   * ```ts
+   * for (const element of UI.getXmlTable()) log(element.tag);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#getxmltable | UI.getXmlTable}
    */
   getXmlTable(this: void): XMLData[];
 
   /**
-   * Hides the given UI element. Unlike the "active" attribute, hide triggers animations.
+   * Hides an element and runs its hide animation. Set `active` to false to skip the animation.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @returns {boolean} True if the UI element was hidden, false otherwise.
+   * @example
+   * ```ts
+   * UI.hide('turnReminder');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#hide | UI.hide}
    */
   hide(this: void, id: string): boolean;
 
   /**
-   * Sets the value of a specified attribute of a UI element.
+   * Changes one XML attribute for all players. The `visibility` attribute accepts
+   * player colors separated by a pipe.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @param {string} attribute  The name of the attribute you want to set the value of.
-   * @param {string | number | boolean} value The value to set for the attribute.
-   * @returns {boolean} True if the attribute was set, false otherwise.
+   * @example
+   * ```ts
+   * UI.setAttribute('teamScore', 'visibility', 'Red|White');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setattribute | UI.setAttribute}
    */
-  setAttribute(this: void, id: string, attribute: string, value: string | number | boolean): boolean;
+  setAttribute(
+    this: void,
+    id: string,
+    attribute: string,
+    value: string | number | boolean
+  ): boolean;
 
   /**
-   * Updates the value of the supplied attributes of a UI element. You do not need to set every attribute with the data table, an element will continue using any previous values you do not overwrite.
+   * Updates several attributes for all players. Omitted attributes keep their values.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @param {Record<string, string | number | boolean>} data A Table with key/value pairs representing attributes and their values.
-   * @returns {boolean} True if the attributes were set, false otherwise.
+   * @example
+   * ```ts
+   * self.UI.setAttributes('score', { color: '#FFD700', fontSize: 24 });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setattributes | UI.setAttributes}
    */
   setAttributes(this: void, id: string, data: Record<string, string | number | boolean>): boolean;
 
   /**
-   * Replaces all classes on a UI element.
+   * Replaces all classes on an element. Separate class names with spaces.
+   * Attributes set directly on the element take precedence over class defaults.
    *
-   * @param {string} id The ID of the UI element that should have its classes replaced.
-   * @param {string} names Space separated class names.
-   * @returns {boolean} True if the classes were set, false otherwise.
+   * @example
+   * ```ts
+   * UI.setClass('turnReminder', 'large urgent');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setclass | UI.setClass}
    */
   setClass(this: void, id: string, names: string): boolean;
 
   /**
-   * Sets/replaces the custom assets which your UI may make use of.
+   * Replaces the entire custom image list. Pass an empty array to clear it.
    *
-   * @param {CustomAsset[]} assets A table/array containing sub-tables which each represent a custom asset.
-   * @returns {boolean} True if the custom assets were set, false otherwise.
+   * @example
+   * ```ts
+   * const assets = UI.getCustomAssets();
+   * UI.setCustomAssets(assets.filter((asset) => asset.name !== 'oldBadge'));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setcustomassets | UI.setCustomAssets}
    */
   setCustomAssets(this: void, assets: CustomAsset[]): boolean;
 
   /**
-   * Updates the value between elements tags, like: <Text>ValueChanged</Text>
+   * Replaces the text between an element's opening and closing tags.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @param {string} value The value to put between the element tags.
-   * @returns {boolean} True if the value was set, false otherwise.
+   * @example
+   * ```ts
+   * UI.setValue('phase', 'Trading');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setvalue | UI.setValue}
    */
   setValue(this: void, id: string, value: string): boolean;
 
   /**
-   * Sets/replaces the UI with the contents of the provided XML.
+   * Replaces the XML. Omit `assets` to keep existing images. Reads can return
+   * the previous XML until {@link UI.loading} becomes false.
    *
-   * @param {string} xml A string containing XML representing the desired UI.
-   * @param {CustomAsset[]} assets A table/array containing sub-tables which each represent a custom asset.
-   * @returns {boolean} True if the UI was set, false otherwise.
+   * @example
+   * ```ts
+   * UI.setXml('<Text id="phase">Setup</Text>');
+   * Wait.condition(() => log(UI.getValue('phase')), () => !UI.loading);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setxml | UI.setXml}
    */
   setXml(this: void, xml: string, assets?: CustomAsset[]): boolean;
 
   /**
-   * Sets/replaces the UI with the contents of the provided UI table.
+   * Rebuilds the XML UI from a tree of elements. Omit `assets` to keep existing
+   * images. Wait for {@link UI.loading} to clear before reading the tree back.
    *
-   * @param {XMLData[]} data The UI table to set the UI to.
-   * @param {CustomAsset[]} assets A table/array of custom assets.
-   * @returns {boolean} True if the UI was set, false otherwise.
+   * @example
+   * ```ts
+   * self.UI.setXmlTable([
+   *   {
+   *     tag: 'HorizontalLayout',
+   *     children: [
+   *       { tag: 'Text', value: 'Score' },
+   *       { tag: 'Text', attributes: { id: 'score' }, value: '0' },
+   *     ],
+   *   },
+   * ]);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#setxmltable | UI.setXmlTable}
    */
   setXmlTable(this: void, data: XMLData[], assets?: CustomAsset[]): boolean;
 
   /**
-   * Displays the given UI element. Unlike the "active" attribute, show triggers animations.
+   * Shows an element and runs its show animation. This clears an explicit
+   * `visibility="false"` on the element. Inherited visibility filters still apply.
    *
-   * @param {string} id The Id that was assigned, as an attribute, to the desired XML UI element.
-   * @returns {boolean} True if the UI element was shown, false otherwise.
+   * @example
+   * ```ts
+   * UI.show('turnReminder');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/ui/#show | UI.show}
    */
   show(this: void, id: string): boolean;
 }
 
+/**
+ * The screen's legacy XML UI. Use `self.UI` for an object's XML.
+ * @see {@link https://api.tabletopsimulator.com/ui/#global-and-object | Global and object UI}
+ */
 declare var UI: UIConstructor;
 
+/**
+ * An image in an XML UI or a UI Builder document's asset library.
+ * @see {@link https://api.tabletopsimulator.com/ui/#setcustomassets-custom-assets | Custom assets}
+ */
 type CustomAsset = {
-  /**
-   * The name you'll use to refer to this asset in your XML UI
-   */
+  /** Image name. XML can refer to this name directly. */
   name: string;
 
-  /**
-   * The URL this asset will be loaded from.
-   */
+  /** Direct image URL. UI Builder controls use this URL. */
   url: string;
 };
 
+/**
+ * One XML element in a tree returned by {@link UI.getXmlTable}.
+ * @see {@link https://api.tabletopsimulator.com/ui/#setxmltable | UI.setXmlTable}
+ */
 type XMLData = {
-  /**
-   * The element type.
-   */
+  /** XML element name, such as `Text` or `HorizontalLayout`. */
   tag: string;
 
-  /**
-   * A table containing attribute names for keys. Available attribute types depend on tag's element type.
-   *
-   * Defaults to not being used
-   */
+  /** XML attributes, keyed by name, including the element's optional `id`. */
   attributes?: Record<string, any>;
 
-  /**
-   * Text that appears <Text>Here</Text>, between the <> and ``.
-   *
-   * Defaults to an empty string.
-   */
+  /** Text between the tags. Defaults to an empty string. */
   value?: string;
 
-  /**
-   * A table containing more sub-tables, formatted as above. This does mean the sub-tables can contain their own children as well, containing sub-sub tables, etc.
-   *
-   * Defaults to not being used.
-   */
+  /** Nested elements in XML order. */
   children?: XMLData[];
 };

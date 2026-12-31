@@ -1,49 +1,60 @@
 /**
- * The Book behavior is present on Custom PDF Objects. The Book behaviour allows you to manipulate the displayed PDF.
+ * Page controls and popout highlights for a Custom PDF.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/book/ | Book}
  */
 interface Book {
-
-  /**
-   * The page numbers displayed in the Custom PDF UI are offset by this amount.
-   */
+  /** Offset for display. Set it to `-2` to label the third PDF page as page 1. */
   page_offset: number;
 
   /**
-   * Clears the current highlight.
+   * Removes the current highlight from the PDF popout.
    *
-   * @returns {boolean} True if the highlight was cleared, false otherwise.
+   * @example
+   * ```ts
+   * self.Book?.clearHighlight();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/book/#clearhighlight | clearHighlight}
    */
   clearHighlight(this: void): boolean;
 
   /**
-   * Gets the current page of the PDF.
+   * Returns the PDF page number, starting at 1.
+   * Pass `true` for the displayed number with {@link Book.page_offset} applied.
    *
-   * @param offsetPageNumbering - Indicates whether or not page_offset should be applied to the page number returned.
-   * @returns {number} The current page number.
+   * @example
+   * ```ts
+   * const book = self.Book;
+   * if (book) log(book.getPage(true), 'Printed page');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/book/#getpage | getPage}
    */
   getPage(this: void, offsetPageNumbering?: boolean): number;
 
   /**
-   * Set highlight box on current page.
+   * Highlights part of the current page in the PDF popout.
+   * Give the lower left corner first, then the upper right.
+   * Both axes run from 0 to 1, with the origin at the bottom left.
    *
-   * @param {number} x1 The x coordinate of the left side of the highlight box.
-   * @param {number} y1 The y coordinate of the bottom side of the highlight box.
-   * @param {number} x2 The x coordinate of the right side of the highlight box.
-   * @param {number} y2 The y coordinate of the top side of the highlight box.
-   * @returns {boolean} True if the highlight was set, false otherwise.
+   * @example
+   * ```ts
+   * // Mark the top quarter of the page.
+   * self.Book?.setHighlight(0, 0.75, 1, 1);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/book/#sethighlight | setHighlight}
    */
   setHighlight(this: void, x1: number, y1: number, x2: number, y2: number): boolean;
 
   /**
-   * Set current page.
+   * Opens a PDF page, counting from 1. Pass `true` to use the displayed page number.
+   * Returns `false` if the page number is invalid.
    *
-   * @param page The new page number.
-   * @param offsetPageNumbering Indicates whether or not page_offset should be applied to the page number set.
-   * @returns {boolean} True if the page was set, false otherwise.
+   * @example
+   * ```ts
+   * const book = self.Book;
+   * if (book && !book.setPage(book.getPage() + 1)) book.setPage(1);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/book/#setpage | setPage}
    */
   setPage(this: void, page: number, offsetPageNumbering?: boolean): boolean;
 }
-
-interface BookConstructor {}
-
-declare var Book: BookConstructor;
