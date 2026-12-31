@@ -1,12 +1,3 @@
--- New single-player tables have hand zones and two empty Global callbacks.
-local function emptyTable()
-  for _, obj in ipairs(getObjects()) do
-    if obj.type ~= 'Hand' or (obj.getLuaScript() or '') ~= '' then return false end
-  end
-  local code = (Global.getLuaScript() or ''):gsub('%-%-%[%[.-%]%]', ''):gsub('%s+', '')
-  return code == '' or code == 'functiononLoad()endfunctiononUpdate()end'
-end
-
 -- These calls work synchronously. An unconfigured PDF or bundle exposes its
 -- methods immediately, so no remote file is required for the name check.
 local fixtures = {
@@ -40,7 +31,12 @@ end
 
 sample = function(record, groups)
   assert(emptyTable(), 'Start from the TTS main menu or an empty table. No objects were spawned.')
+  assert(#Player.getPlayers() == 1 and #Player.getSpectators() == 0, 'Use a solo table.')
   record('base', _G)
+  record('Time', Time)
+  record('Info', Info)
+  record('Grid', Grid)
+  webRequests(record)
   record('Debug', Debug)
   record('Global', Global)
   local a, b = Vector(1, 2, 3), Vector(4, 5, 6)
@@ -67,6 +63,7 @@ sample = function(record, groups)
   local responses = Wait.collect({'A'}, function() end, function(...) args = {...} end)
   responses:add('A', 9, 10)
   assert(args and #args == 2 and args[1] == 9 and args[2] == 10, 'Unexpected Wait.collect on_add arguments')
+  exerciseGlobals(call)
   local objects, seen = {}, {}
   for i, name in ipairs(fixtures) do
     local obj = assert(spawnObject({type = name, position = {i * 2 - 15, 5, 0}, sound = false}),
@@ -83,6 +80,7 @@ sample = function(record, groups)
         end
       end
       exercise(obj, name, record)
+      exerciseObject(obj, name, call)
       objects[name] = found
     end)
     obj.destruct()
@@ -93,5 +91,5 @@ sample = function(record, groups)
     assert(seen[group], 'No object exposed ' .. group)
     table.insert(observed, group)
   end
-  return objects, observed
+  return objects, observed, prepareObjects(call)
 end

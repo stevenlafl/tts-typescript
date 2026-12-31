@@ -47,7 +47,7 @@ test('inspect the same table and compare confirmed methods in both directions', 
     return { value: JSON.stringify({ ...api, methods: { manager: ['newMethod'] } }) };
   };
   assert.deepEqual(candidateMethods(groups, api, run).manager, ['newMethod', 'old']);
-  const actual = inspect(groups, api, run);
+  const actual = inspect(groups, api, run, 'original');
   assert.deepEqual(differences(api, actual), [
     'Missing declaration: manager.newMethod',
     'Missing at runtime: manager.old',
@@ -55,34 +55,94 @@ test('inspect the same table and compare confirmed methods in both directions', 
   assert.deepEqual(differences(api, api), []);
 });
 
-test('stop before executing Lua when the table is unavailable', () => {
-  assert.throws(() => inspect({}, {}, () => ({ ready: false })), /Open a table/);
+const { startSession, validateSession } = require('./full-session.cjs');
+const { signatures, documents, coverage } = require('./extract-api.cjs');
+test('leave an existing table alone, even when it looks empty', () => {
+  const seen = [];
+  assert.throws(
+    () =>
+      startSession((args) => {
+        seen.push(args);
+        return { phase: 'ready', tableId: 'existing' };
+      }),
+    /main menu/
+  );
+  assert.deepEqual(seen, [['status']]);
 });
 
-test('start single-player from the main menu and pin the ready table', () => {
-  const calls = [
-    [['status'], { phase: 'main_menu' }],
-    [['session', 'start', '--mode', 'singleplayer'], {}],
-    [['wait', 'ready', '--seconds', '25'], { tableId: 'new' }],
-    [['status'], { ready: true, tableId: 'new' }],
-    [['--expect-table', 'new', 'lua', 'run', '--stdin'], { value: '{"methods":{}}' }],
+test('pin only the newly opened solo table', () => {
+  const status = { phase: 'main_menu' };
+  const load = (ready) => {
+    const replies = [status, {}, { tableId: 'new' }, ready];
+    return startSession(() => replies.shift());
+  };
+  assert.equal(load({ ready: true, tableId: 'new' }), 'new');
+  assert.throws(() => load({ ready: true, tableId: 'other' }), /changed tables/);
+  assert.throws(() => load({ ready: true, tableId: 'new', serverId: '123' }), /changed tables/);
+});
+
+test('reject a lost asynchronous result even if the method returned true', () => {
+  const proof = {
+    audio: true,
+    customTable: true,
+    sky: true,
+    tile: true,
+    script: true,
+    decals: 1,
+    tileDecals: 1,
+    rewind: { ok: true, stored: true },
+  };
+  validateSession(proof);
+  assert.throws(
+    () => validateSession({ ...proof, audio: false, rewind: { ok: true } }),
+    /audio, rewind/
+  );
+});
+
+test('preserve both event parameters across Markdown links and page boundaries', () => {
+  const lines = [
+    'onChat([<span class="tag str"></span>](types.md) mess',
+    'age, [<span class="tag pla"></span>](types.md) sender) | Message',
   ];
-  inspect({}, {}, (args) => {
-    const [expected, result] = calls.shift();
-    assert.deepEqual(args, expected);
-    return result;
-  });
-  assert.equal(calls.length, 0);
+  let i = 0;
+  const docs = documents(
+    ([step]) => {
+      if (i === 1) assert.equal(step.arguments.revision, 'pinned');
+      return [
+        {
+          text: lines[i],
+          revision: 'pinned',
+          offset: i++ ? lines[0].length : 0,
+          nextOffset: i === 1 ? lines[0].length : null,
+        },
+      ];
+    },
+    ['events']
+  );
+  assert.deepEqual(signatures(docs['events.md'].text), ['onChat(str message, pla sender)']);
 });
 
-test('abort if a different table becomes active during loading', () => {
-  const replies = [{ loading: true }, { tableId: 'first' }, { ready: true, tableId: 'second' }];
-  assert.throws(() => inspect({}, {}, () => replies.shift()), /changed tables/);
+test('distinguish a false return, a failed call and a lookup', () => {
+  const report = {
+    methods: { base: ['old', 'new', 'missing'] },
+    globals: { extra: 'function' },
+    calls: [
+      { key: 'base.old', boolean: false },
+      { key: 'base.new', error: 'failed' },
+    ],
+  };
+  coverage(report);
+  assert.deepEqual(report.coverage.falseReturns, ['base.old']);
+  assert.deepEqual(report.coverage.uncalled, ['base.missing']);
+  assert.deepEqual(report.coverage.threw, ['base.new']);
+  assert.deepEqual(report.otherGlobals, ['extra']);
 });
 
 test('an occupied table cannot produce a passing snapshot', () => {
-  const replies = [{ ready: true, tableId: 'host' }, { value: '{"error":"Table occupied"}' }];
-  assert.throws(() => inspect({}, {}, () => replies.shift()), /Table occupied/);
+  assert.throws(
+    () => inspect({}, {}, () => ({ value: '{"error":"Table occupied"}' }), 'id'),
+    /Table occupied/
+  );
 });
 
 test('compare object methods separately from the global API and script callbacks', () => {

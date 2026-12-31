@@ -8,6 +8,8 @@ Hello! These types are intended to be used with [Typescript to Lua](https://type
 
 ### Usage
 
+For contributors, see [Check the types against Tabletop Simulator](scripts/README.md).
+
 1. Install these packages and make a `src` directory: 
 ```
 npm i tts-types typescript typescript-to-lua
@@ -142,54 +144,6 @@ I use this to copy it in automatically (package.json):
 ```
 
 So I can simply use `npm run compile`
-
-### Check the declarations against a running game
-
-Run `npm ci` in a checkout with Node 18 or newer. Start TTS 2.0 with AI
-Assistant Access enabled and leave it at the main menu. Run the checker.
-
-```sh
-node scripts/check-api.cjs
-```
-
-The checker starts a single-player session or uses an empty table you already
-host. It allows the default hand zones and empty Global callbacks. If the
-table contains other pieces or a custom Global script, it stops before
-spawning anything.
-
-The script uses the TTS CLI in `~/.tts/`. Set `TTS_CLI` to the executable path if
-you installed it elsewhere. It prints the observed API as JSON. Differences go
-to stderr and give the command a nonzero exit code.
-
-To check several revisions against the same game, capture the report once.
-Only the first command needs TTS.
-
-```sh
-node scripts/check-api.cjs --extract > /tmp/tts-api.json
-node scripts/check-api.cjs --check /tmp/tts-api.json
-```
-
-The checker compares player colors, device codes and the numeric values in
-`Player.Action` with the declarations. It looks up methods by name using
-the installed API reference and the TypeScript declarations. For example,
-it checks that `a:dot(b)` and `Vector.dot(a, b)` give the same answer.
-It checks that `a:heading()` returns three numbers, `a:heading('z')` returns
-one and `color:set(...)` changes the color without returning a value.
-
-The checker spawns one object at a time and removes it after the test. For
-example, it inspects a block's mesh renderer, game object and material.
-Custom PDFs and AssetBundles expose their methods before loading any files.
-
-The checker also tries a few calls. It increments a counter from 41 to 42,
-reads back 3D text, checks contact and trigger registration, and verifies
-the arguments passed to `Wait.collect`'s `on_add` callback. These cases
-cover specific inputs. Method discovery alone can't verify signatures or
-find names absent from both sources.
-
-The checker warns when you load an older, unversioned report. It compares
-only the groups that format covered. For offline tests, `--types` prints
-the expected API and `--lua` prints the original 16 global and player
-checks. Run the tests with `node --test scripts/check-api.test.cjs`.
 
 ### Contributing (TODO)
 

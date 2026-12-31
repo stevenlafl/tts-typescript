@@ -54,8 +54,14 @@ const extendedPages = {
   GameObject: 'components/gameobject',
   Material: 'components/material',
 };
-const allPages = { ...pages, ...objectPages, ...extendedPages };
-const snapshotVersion = 1;
+const extraPages = {
+  Grid: 'grid',
+  Info: 'info',
+  Time: 'time',
+  WebRequestInstance: 'webrequest/instance',
+};
+const allPages = { ...pages, ...objectPages, ...extendedPages, ...extraPages };
+const snapshotVersion = 2;
 
 function isCallback(group, name) {
   return group === 'RPGFigurine' && ['onAttack', 'onHit'].includes(name);
@@ -91,6 +97,7 @@ function declarations(index = join(__dirname, '../index.d.ts')) {
     player,
     visualUI: named('VisualUI'),
     GObject: object,
+    WebRequestInstance: named('WebRequest', ts.SymbolFlags.Type),
     Color: named('Color', ts.SymbolFlags.Type),
     ColorStatic: named('Color'),
     Vector: named('Vector', ts.SymbolFlags.Type),
@@ -99,7 +106,9 @@ function declarations(index = join(__dirname, '../index.d.ts')) {
     GameObject: named('GameObject', ts.SymbolFlags.Type),
     Material: named('Material', ts.SymbolFlags.Type),
   };
-  const methods = {};
+  const methods = {},
+    fields = {},
+    symbols = new Map();
   for (const key of Object.keys(allPages)) {
     const member = object.getProperty(key);
     const receiver = behaviors.includes(key)
@@ -109,7 +118,7 @@ function declarations(index = join(__dirname, '../index.d.ts')) {
       key === 'base'
         ? checker.getSymbolsInScope(program.getSourceFile(index), ts.SymbolFlags.Function)
         : receiver?.getProperties() ?? [];
-    methods[key] = members
+    const declared = members
       // Ignore the standard library and helper declarations from dependencies.
       .filter((m) =>
         m.declarations?.some(
@@ -117,8 +126,16 @@ function declarations(index = join(__dirname, '../index.d.ts')) {
             !program.isSourceFileDefaultLibrary(d.getSourceFile()) &&
             !program.isSourceFileFromExternalLibrary(d.getSourceFile())
         )
-      )
-      .filter((m) => checker.getTypeOfSymbol(m).getCallSignatures().length > 0)
+      );
+    for (const member of declared)
+      symbols.set(key + '.' + member.name, checker.getTypeOfSymbol(member));
+    const callable = (m) => checker.getTypeOfSymbol(m).getCallSignatures().length > 0;
+    fields[key] = declared
+      .filter((m) => !callable(m))
+      .map((m) => m.name)
+      .sort();
+    methods[key] = declared
+      .filter(callable)
       .map((m) => m.name)
       .filter((name) => !isCallback(key, name))
       .sort();
@@ -155,6 +172,19 @@ function declarations(index = join(__dirname, '../index.d.ts')) {
     addressable,
     devices: playerCodes('Medium'),
     methods,
+    fields,
+    checkCalls: (report) => require('./check-calls.cjs').checkCalls(checker, symbols, report),
+    events:
+      named('TTSEvents', ts.SymbolFlags.Type)
+        ?.getProperties()
+        .map((m) => m.name)
+        .sort() ?? [],
+    spawn: ['BuiltInObjectType', 'CustomObjectType']
+      .flatMap((name) => {
+        const t = named(name, ts.SymbolFlags.Type);
+        return t?.isUnion() ? t.types.filter((x) => x.isStringLiteral()).map((x) => x.value) : [];
+      })
+      .sort(),
     behaviors: behaviors.filter((key) => object.getProperty(key)),
   };
 }
@@ -163,14 +193,21 @@ function tts(args, input) {
   const cli =
     process.env.TTS_CLI ||
     join(homedir(), '.tts', process.platform === 'win32' ? 'tts.exe' : 'tts');
-  const output = execFileSync(cli, ['--json', '--timeout', '30', ...args], {
-    input,
-    encoding: 'utf8',
-    timeout: 35000,
-  });
+  let output;
+  try {
+    output = execFileSync(cli, ['--json', '--timeout', '30', ...args], {
+      input,
+      encoding: 'utf8',
+      timeout: 35000,
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  } catch (error) {
+    if (!error.stdout) throw error;
+    output = error.stdout;
+  }
   const reply = JSON.parse(output);
   if (reply.state !== 'succeeded') throw Error(reply.error?.message ?? reply.state);
-  return reply.result;
+  return reply.results ? reply.results.map((step) => step.result) : reply.result;
 }
 
 // Most TTS globals are userdata. Get candidates from the game's own API tables,
@@ -214,7 +251,12 @@ function script(methods, objects = false) {
   return [
     `local probe = JSON.decode(${JSON.stringify(input)})`,
     'local sample',
-    objects ? lua('inspect-objects.lua') : '',
+    lua('observe.lua'),
+    ...(objects
+      ? ['empty-table', 'exercise-globals', 'exercise-objects', 'inspect-objects'].map((file) =>
+          lua(file + '.lua')
+        )
+      : []),
     lua('inspect-api.lua'),
   ].join('\n');
 }
@@ -231,28 +273,17 @@ function candidateMethods(groups, api, run) {
   return candidates;
 }
 
-function testTable(run) {
-  let status = run(['status']);
-  const start = status.phase === 'main_menu';
-  if (start) run(['session', 'start', '--mode', 'singleplayer']);
-  if (start || status.loading) {
-    const ready = run(['wait', 'ready', '--seconds', '25']);
-    status = run(['status']);
-    if (!ready.tableId || ready.tableId !== status.tableId) {
-      throw Error('TTS changed tables while loading.');
-    }
-  }
-  if (!status.ready || !status.tableId)
-    throw Error('Open a table in TTS or start from the main menu.');
-  return status.tableId;
-}
-
-function inspect(groups, api, run = tts) {
-  const tableId = testTable(run);
-  const candidates = candidateMethods(groups, api, run);
+function inspect(groups, api, run, tableId) {
+  if (!tableId) throw Error('Expected the ID of the new single-player table.');
+  const full = groups === allPages;
+  const evidence = full
+    ? require('./extract-api.cjs').prepare(run, tableId, groups, api, candidateMethods, behaviors)
+    : null;
+  const candidates = evidence?.candidates ?? candidateMethods(groups, api, run);
   const args = ['--expect-table', tableId, 'lua', 'run', '--stdin'];
   const actual = JSON.parse(run(args, script(candidates, !!groups.GObject)).value);
   if (actual.error) throw Error(actual.error);
+  if (evidence) evidence.finish(actual);
   if (
     groups.GObject &&
     (!actual.behaviors || actual.version !== snapshotVersion || !actual.actions)
@@ -281,7 +312,7 @@ function differences(expected, observed) {
     ) {
       throw Error('Missing snapshot version.');
     }
-  } else if (observed.version !== snapshotVersion) {
+  } else if (observed.version !== 1 && observed.version !== snapshotVersion) {
     throw Error(`Unsupported snapshot version ${observed.version}.`);
   }
   for (const key of ['seats', 'colors', 'addressable']) compare(key, expected[key], observed[key]);
@@ -294,6 +325,7 @@ function differences(expected, observed) {
     throw Error('Missing object behaviors in snapshot.');
   for (const [group, names] of Object.entries(expected.methods)) {
     if (legacy && Object.hasOwn(extendedPages, group)) continue;
+    if ((legacy || observed.version === 1) && Object.hasOwn(extraPages, group)) continue;
     if (legacy && !observed.behaviors && Object.hasOwn(objectPages, group)) continue;
     if (!Array.isArray(observed.methods[group])) throw Error(`Incomplete snapshot for ${group}.`);
     compare(group, names, observed.methods[group]);
@@ -309,10 +341,33 @@ function differences(expected, observed) {
       throw Error('Missing Player.Action codes.');
     compare('Player.Action', codes(expected.actions), codes(observed.actions));
   }
+  if (observed.catalog) {
+    compare('spawnObject', expected.spawn, Object.keys(observed.catalog.objects));
+    for (const [name, object] of Object.entries(observed.catalog.objects)) {
+      for (const method of object.missing ?? [])
+        changes.push(`Missing at runtime: ${name}.${method}`);
+    }
+    compare(
+      'TTSEvents',
+      expected.events,
+      observed.documentation.events.map((event) => event.split('(')[0]).sort()
+    );
+    for (const [group, fields] of Object.entries(expected.fields)) {
+      const members = observed.members[group];
+      if (!members) throw Error('Missing properties for ' + group);
+      for (const name of fields)
+        if (!Object.hasOwn(members, name)) changes.push('Unprobed property: ' + group + '.' + name);
+      for (const [key, types] of Object.entries(members)) {
+        if (!types.function && !fields.includes(key) && Object.keys(types).some((k) => k !== 'nil'))
+          changes.push('Missing declaration: ' + group + '.' + key);
+      }
+    }
+    changes.push(...expected.checkCalls(observed));
+  }
   return changes;
 }
 
-function main(args) {
+async function main(args) {
   const [mode, file] = args;
   const usage = 'node scripts/check-api.cjs [--extract | --check report.json | --lua | --types]';
   if (mode === '--help') return console.log(usage);
@@ -330,14 +385,32 @@ function main(args) {
     const globals = Object.fromEntries(Object.keys(pages).map((key) => [key, api.methods[key]]));
     return process.stdout.write(script(globals));
   }
-  const live = file ? JSON.parse(readFileSync(file, 'utf8')) : inspect(allPages, api);
-  if (mode !== '--check') print(live);
-  else if (live.version === undefined)
+  const live = file
+    ? JSON.parse(readFileSync(file, 'utf8'))
+    : await require('./full-session.cjs').fullSession(tts, (id) => inspect(allPages, api, tts, id));
+  if (live.version === snapshotVersion) {
+    if (
+      !live.catalog?.objects ||
+      !live.documentation?.events ||
+      !live.calls?.length ||
+      !live.members ||
+      !live.globals
+    )
+      throw Error('Incomplete version 2 report.');
+    require('./full-session.cjs').validateSession(live.session);
+    require('./extract-api.cjs').coverage(live);
+  } else if (file) {
     console.error(
-      'This older snapshot has partial coverage. Extract a new one to check all groups and player actions.'
+      'This older snapshot has partial coverage. Extract a new one to check calls, fields, events and spawn names.'
     );
+  }
+  if (!file) print(live);
   if (mode === '--extract') return;
   const changes = differences(api, live);
+  if (live.coverage) {
+    for (const key of live.coverage.uncalled) changes.push('No call recorded: ' + key);
+    for (const key of live.coverage.threw) changes.push('All attempts threw: ' + key);
+  }
   if (changes.length) {
     console.error(changes.join('\n'));
     process.exitCode = 1;
@@ -345,11 +418,9 @@ function main(args) {
 }
 
 if (require.main === module) {
-  try {
-    main(process.argv.slice(2));
-  } catch (error) {
+  main(process.argv.slice(2)).catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
-  }
+  });
 }
 module.exports = { candidateMethods, declarations, differences, documentedMethods, inspect };
