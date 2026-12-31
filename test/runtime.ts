@@ -28,6 +28,9 @@ function runtimeTypes(this: void, obj: GObject, player: Player, request: WebRequ
   const typo: BuiltInObjectType = 'rpg_WARRIRO';
   // @ts-expect-error Use the behavior on a spawned object.
   Counter.getValue();
+  obj.LayoutZone?.layout();
+  // @ts-expect-error LayoutZone is an object behavior.
+  LayoutZone.layout();
   const values = obj.getRotationValues();
   if (values.length) values[0].rotation.copy();
   const joined: boolean = obj.jointTo(self, { type: 'Fixed', break_torgue: 5 });
