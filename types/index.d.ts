@@ -32,5 +32,6 @@
 /// <reference path="./turns.d.ts" />
 /// <reference path="./ui.d.ts" />
 /// <reference path="./vector.d.ts" />
+/// <reference path="./visualui.d.ts" />
 /// <reference path="./wait.d.ts" />
 /// <reference path="./webrequest.d.ts" />

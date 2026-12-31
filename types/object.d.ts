@@ -1660,7 +1660,7 @@ interface GObjectConstructor {
  *  Getting it as a return from another function, like with spawnObject(...).
  */
 declare var GObject: GObjectConstructor;
-declare var self: GObjectConstructor;
+declare var self: GObject;
 
 type Bounds = {
   /**

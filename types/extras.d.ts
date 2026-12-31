@@ -2,6 +2,9 @@
 
 interface Global {}
 interface GlobalConstructor {
+  /** The UI Builder document owned by Global or this object. */
+  readonly VisualUI: VisualUIConstructor;
+
   /* Global Functions */
 
   /**
