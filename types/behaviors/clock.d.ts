@@ -45,7 +45,3 @@ interface Clock {
    */
   startStopwatch(this: void): boolean;
 }
-
-interface ClockConstructor {}
-
-declare var Clock: ClockConstructor;

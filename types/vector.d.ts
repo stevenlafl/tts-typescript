@@ -31,7 +31,7 @@ interface Vector extends VectorInput {
    * @param {number} value The value to set the component to.
    * @returns {this} self
    */
-  setAt(k: VectorLetterKeys, value: number): this;
+  setAt(k: VectorLetterKeys | VectorNumberKeys, value: number): this;
 
   /**
    * Sets x, y, z components to given values and returns self.
@@ -258,16 +258,34 @@ interface Vector extends VectorInput {
    */
   orthoNormalize(binormalPlanar?: Vector): LuaMultiReturn<OrthoVectorTuple>;
 
-  /**
-   * Returns an angle (In degrees) of rotation of Vector over all axis (`'x'`, `'y'`, `'z'`).
-   * 
-   * @param axis Optional axis to return angle for. If not specified, returns a table with all three angles.
-   * @returns { number | VectorTuple } The angle of rotation.
-   */
-  heading(axis?: VectorLetterKeys): number | VectorTuple;
+  /** Return a new vector with each component inverted. Zero components raise an error. */
+  reciprocal(): Vector;
+
+  /** Without an axis, Lua returns the three angles separately. */
+  heading(): LuaMultiReturn<VectorTuple>;
+  heading(axis: VectorLetterKeys): number;
 }
 
 interface VectorConstructor {
+  /** These forms take the receiver as the first argument. */
+  setAt(this: void, vector: Vector, key: VectorLetterKeys | VectorNumberKeys, value: number): Vector;
+  set(this: void, vector: Vector, ...args: Partial<VectorTuple>): Vector;
+  get(this: void, vector: Vector): LuaMultiReturn<VectorTuple>;
+  copy(this: void, vector: Vector): Vector;
+  add(this: void, vector: Vector, other: Vector): Vector;
+  sub(this: void, vector: Vector, other: Vector): Vector;
+  scale(this: void, vector: Vector, factor: Vector | number): Vector;
+  clamp(this: void, vector: Vector, limit: number): Vector;
+  normalize(this: void, vector: Vector): Vector;
+  project(this: void, vector: Vector, other: Vector): Vector;
+  projectOnPlane(this: void, vector: Vector, normal: Vector): Vector;
+  reflect(this: void, vector: Vector, other: Vector): Vector;
+  inverse(this: void, vector: Vector): Vector;
+  moveTowards(this: void, vector: Vector, target: Vector, distance: number): Vector;
+  rotateTowards(this: void, vector: Vector, target: Vector, maxAngle: number): Vector;
+  rotateTowardsUnit(this: void, vector: Vector, target: Vector, maxAngle: number): Vector;
+  rotateOver(this: void, vector: Vector, axis: VectorLetterKeys, angle: number): Vector;
+
   /**
    * Return a vector with specified (x, y, z) components.
    * 
@@ -439,13 +457,11 @@ interface VectorConstructor {
    */
   orthoNormalize(this: void, vec1: Vector, binormalPlanar?: Vector): LuaMultiReturn<OrthoVectorTuple>;
 
-  /**
-   * Returns an angle (In degrees) of rotation of Vector over all axis (`'x'`, `'y'`, `'z'`).
-   * 
-   * @param {Vector} vec1 The vector to get the angle of rotation of.
-   * @param {string} axis Optional axis to return angle for. If not specified, returns a table with all three angles.
-   * @returns { number | VectorTuple } The angle of rotation.
-   */
-  heading(this: void, vec1: Vector, axis?: VectorLetterKeys): number | VectorTuple;
+  /** Return a new vector with each component inverted. Zero components raise an error. */
+  reciprocal(this: void, vec1: Vector): Vector;
+
+  /** Without an axis, Lua returns the three angles separately. */
+  heading(this: void, vec1: Vector): LuaMultiReturn<VectorTuple>;
+  heading(this: void, vec1: Vector, axis: VectorLetterKeys): number;
 }
 declare var Vector: VectorConstructor;

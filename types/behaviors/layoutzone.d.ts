@@ -25,10 +25,6 @@ interface LayoutZone {
   setOptions(this: void, options: LayoutZoneOptions): boolean;
 }
 
-interface LayoutZoneConstructor {}
-
-declare var LayoutZone: LayoutZoneConstructor;
-
 type LayoutZoneOptions = {
   /**
    * When moving an object from one full group to another, the object you drop on will be moved to the original group.

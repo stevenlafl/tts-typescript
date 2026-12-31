@@ -7,12 +7,12 @@ interface MusicPlayerConstructor {
   /**
    * If all players loaded the current audioclip. Read only.
    */
-  loaded: boolean;
+  readonly loaded: boolean;
 
   /**
    * The current state of the music player. Read only.
    */
-  player_status: 'Stop' | 'Play' | 'Loading' | 'Ready';
+  readonly player_status: 'Stop' | 'Play' | 'Loading' | 'Ready';
 
   /**
    * Current index of the playlist. -1 if no playlist audioclip is playing.

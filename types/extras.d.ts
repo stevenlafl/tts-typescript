@@ -1,7 +1,10 @@
 /// <reference path="./color.d.ts" />
 
-interface Global {}
+type Global = typeof Global;
 interface GlobalConstructor {
+  /** The UI Builder document owned by Global or this object. */
+  readonly VisualUI: VisualUIConstructor;
+
   /* Global Functions */
 
   /**
@@ -17,17 +20,17 @@ interface GlobalConstructor {
    * Used to call a Lua function on another entity.
    *
    * @param {string} func_name Function name you want to activate.
-   * @param {Record<string, any>} [func_params] A Table containing any data you want to pass to that function.
+   * @param [func_params] The value to pass to the function.
    * @returns {any} Var is only returned if the function called has a return. Otherwise return is nil. See example.
    */
-  call(this: void, func_name: string, func_params?: Record<string, any>): any;
+  call(this: void, func_name: string, func_params?: unknown): any;
 
   /**
    * Returns information on all decals attached to this object or the world.
    *
    * @returns {AddDecalParameters[]} Returns a table of sub-tables, each sub-table representing one decal.
    */
-  getDecals(this: void): Required<AddDecalParameters>[];
+  getDecals(this: void): Required<AddDecalParameters>[] | undefined;
 
   /**
    * Get a Lua script as a string from the entity.
@@ -117,8 +120,15 @@ interface GlobalConstructor {
    */
   setVectorLines(this: void, parameters: VectorLineParameter[]): boolean;
 }
-declare var Global: GlobalConstructor;
+declare var Global: GlobalConstructor & {
+  readonly UI: UIConstructor;
+  getGUID(this: void): string;
+  getObjects(this: void): GObject[];
+};
 
 //declare const _G: Record<string, any>;
 
 declare function type(obj: any): string;
+
+/** Pause at the current line when the Script window is open. */
+declare var Debug: { breakpoint(this: void): void };

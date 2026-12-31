@@ -43,7 +43,3 @@ interface TextTool {
    */
   setValue(this: void, text: string): boolean;
 }
-
-interface TextToolConstructor {}
-
-declare var TextTool: TextToolConstructor;

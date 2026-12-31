@@ -12,7 +12,3 @@ interface Browser {
    */
   pixel_width: number;
 }
-
-interface BrowserConstructor {}
-
-declare var Browser: BrowserConstructor;

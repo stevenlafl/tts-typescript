@@ -38,7 +38,3 @@ interface Component {
    */
   set(this: void, name?: string, value?: any): boolean;
 }
-
-interface ComponentConstructor {}
-
-declare var Component: ComponentConstructor;

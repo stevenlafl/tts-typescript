@@ -41,6 +41,12 @@ interface TurnsConstructor {
    */
   turn_color: ColorLiteral;
 
+  /** Ends the current turn. */
+  endTurn(this: void): boolean;
+
+  /** The current player colors in turn order. */
+  getTurnOrder(this: void): PlayerColor[];
+
   /**
    * Returns the Player Color string of the next player in the turn order.
    *

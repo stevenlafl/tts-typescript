@@ -16,7 +16,7 @@ interface GameObject {
    * @param {string} name The name of the child {@link GameObject}.
    * @returns {GameObject} The child {@link GameObject} matching the specified {@link name}.
    */
-  getChild(this: void, name?: string): GameObject;
+  getChild(this: void, name: string): GameObject | undefined;
 
   /**
    * Returns the list of children {@link GameObject}s.
@@ -31,7 +31,7 @@ interface GameObject {
    * @param {string} name The name of the {@link Component}.
    * @returns {Component} The {@link Component} matching the specified {@link name}.
    */
-  getComponent(this: void, name?: string): Component;
+  getComponent(this: void, name: string): Component | undefined;
 
   /**
    * Returns a {@link Component} matching the specified {@link name}. Found by searching the {@link Component}s of the {@link GameObject} and its {@link getChildren[children]} recursively (depth first).
@@ -39,7 +39,7 @@ interface GameObject {
    * @param {string} name The name of the {@link Component}.
    * @returns {Component} The {@link Component} matching the specified {@link name}.
    */
-  getComponentInChildren(this: void, name?: string): Component;
+  getComponentInChildren(this: void, name: string): Component | undefined;
 
   /**
    * Returns the {@link GameObject}'s list of {@link Component}s. {@link name} is optional, when specified only {@link Component}s with specified {@link name} will be included.
@@ -71,7 +71,3 @@ interface GameObject {
    */
   getMaterialsInChildren(this: void): Material[];
 }
-
-interface GameObjectConstructor {}
-
-declare var GameObject: GameObjectConstructor;

@@ -122,7 +122,8 @@ declare type RPGFigurineObjectType =
 | 'rpg_TREE_ENT'
 | 'rpg_TROLL'
 | 'rpg_VAMPIRE'
-| 'rpg_WARRIRO'
+| 'rpg_WARRIOR'
+| 'rpg_WOLF'
 | 'rpg_WEREWOLF'
 | 'rpg_WYVERN'
 
@@ -138,12 +139,12 @@ declare type TilesetObjectType =
 | 'Tileset_Wall'
 
 declare type ZoneObjectType =
-| 'Fog'
 | 'FogOfWar'
-| 'Hand'
-| 'Layout'
-| 'Randomize'
-| 'Scripting'
+| 'FogOfWarTrigger'
+| 'HandTrigger'
+| 'LayoutZone'
+| 'RandomizeTrigger'
+| 'ScriptingTrigger'
 
 declare type OtherObjectType =
 | 'backgammon_piece_brown'
@@ -309,6 +310,7 @@ declare type CustomObjectType =
 | 'Custom_Dice'
 | 'Figurine_Custom'
 | 'Custom_Model'
+| 'Custom_PDF'
 | 'Custom_Tile'
 | 'Custom_Token'
 
@@ -390,7 +392,7 @@ interface GObject extends GlobalConstructor {
   /**
    * The Color of the Player that is holding the object.
    */
-  held_by_color: ColorLiteral;
+  held_by_color: PlayerColor | undefined;
 
   /**
    * 0-23 value. Changes when a Player hits flip or alt + rotate.
@@ -467,7 +469,7 @@ interface GObject extends GlobalConstructor {
   /**
    * A string where you may persist user-data associated with the object. Tabletop Simulator saves this field, but otherwise does not use it. Store whatever information you see fit.
    */
-  memo: string;
+  memo: string | undefined;
 
   /**
    * Internal resource name for this Object. Read only, and only useful for {@link spawnObjectData}. Generally, you want {@link getName}.
@@ -489,7 +491,7 @@ interface GObject extends GlobalConstructor {
    *
    * This variable provides a reference to the remaining object when it is being spawned. Otherwise, it's nil. Read only.
    */
-  remainder: GObject;
+  remainder: GObject | undefined;
 
   /**
    * If the Object is at rest. Unity rigidbody property.
@@ -613,6 +615,9 @@ interface GObject extends GlobalConstructor {
    */
   Counter?: Counter;
 
+  /** Named effects on Custom Objects and AssetBundles. */
+  Effects?: Effects;
+
   /**
    * Layout zones.
    */
@@ -626,7 +631,7 @@ interface GObject extends GlobalConstructor {
   /**
    * 3D Text objects e.g. text created with the in-game Text tool.
    */
-  TextTool: TextTool;
+  TextTool?: TextTool;
 
   /* Transform Functions */
 
@@ -984,24 +989,16 @@ interface GObject extends GlobalConstructor {
    */
   editInput(this: void, parameters: EditInputParameters): boolean;
 
-  /**
-   * Returns a Table of all buttons on this Object. The Table contains parameters tables with the same keys as seen in the createButton section, except each Table of parameters also contains an index entry. This is used to identify each button, used by editButton and removeButton.
-   *
-   * @returns {RequiredButtonParameters[]} The buttons.
-   */
-  getButtons(this: void): RequiredButtonParameters[];
+  /** Button indices start at zero. An object without buttons returns nil. */
+  getButtons(this: void): RequiredButtonParameters[] | undefined;
 
-  /**
-   * Returns a Table of all inputs on this Object. The Table contains parameters tables with the same keys as seen in the createInput section, except each Table of parameters also contains an index entry. This is used to identify each input, used by editInput and removeInput.
-   *
-   * @returns {RequiredButtonParameters[]} The inputs.
-   */
-  getInputs(this: void): RequiredButtonParameters[];
+  /** Use each input's index to edit or remove it. */
+  getInputs(this: void): RequiredInputParameters[] | undefined;
 
   /**
    * Removes a specific button. Indexes start at 0. The first button on any given Object has an index of 0, the next button on it has an index of 1, etc. Each Object has its own indexes.
    *
-   * Removing an index instantly causes all other higher indexes to shift down 1.
+   * Other buttons keep their original indices until the next frame.
    *
    * @param {number} index The index of the button to remove.
    * @returns {boolean} True if the button was removed, false if not.
@@ -1023,9 +1020,12 @@ interface GObject extends GlobalConstructor {
   /**
    * Returns a table in the same format as getObjects() for containers.
    *
-   * @returns {GObject[]} The objects.
+   * @returns {ObjectData[]} The attached objects.
    */
-  getAttachments(): ObjectData[];
+  getAttachments(this: void): ObjectData[];
+
+  /** Gameplay settings, or nil for cards, decks and other unsupported objects. */
+  getBehavior(this: void): ObjectBehavior | undefined;
 
   /**
    * Color tint.
@@ -1041,12 +1041,8 @@ interface GObject extends GlobalConstructor {
    */
   getCustomObject(this: void): Required<CustomObject>;
 
-  /**
-   * Returns a table data structure representation of the object. Works with spawnObjectData(...).
-   *
-   * @returns {SpawnObjectDataParameters} The data.
-   */
-  getData(): SpawnObjectDataParameters;
+  /** Pass the result as the data field of spawnObjectData. */
+  getData(this: void): GObjectData;
 
   /**
    * Description, also shows as part of Object's tooltip.
@@ -1115,9 +1111,10 @@ interface GObject extends GlobalConstructor {
    * Bags/Decks return ObjectData[]
    * Zones return GObject[]
    *
+   * @param ignore_tags Include objects with tags that don't match the zone.
    * @returns {ObjectData[] | GObject[]} The objects.
    */
-  getObjects(this: void): ObjectData[] | GObject[];
+  getObjects(this: void, ignore_tags?: boolean): ObjectData[] | GObject[];
 
   /**
    * Returns the number of objects contained within (if the Object is a bag, deck or stack), otherwise -1.
@@ -1129,23 +1126,23 @@ interface GObject extends GlobalConstructor {
   /**
    * Returns the current rotationValue. Rotation values are used to give value to different rotations (like dice).
    *
-   * @returns {Vector | number | string} The rotation value.
+   * @returns {number | string} The rotation value.
    */
-  getRotationValue(this: void): Vector | number | string;
+  getRotationValue(this: void): number | string;
 
   /**
    * Returns a Table of rotation values. Rotation values are used to give value to different rotations (like dice).
    *
    * @returns {RotationValuePair[]} The rotation values.
    */
-  getRotationValues(this: void): RotationValuePair[];
+  getRotationValues(this: void): RotationValuePair<Vector>[];
 
   /**
    * Returns a table of the player colors currently selecting the object.
    *
-   * @returns {ColorLiteral[]} The selecting players.
+   * @returns {PlayerColor[]} The selecting players.
    */
-  getSelectingPlayers(): ColorLiteral[];
+  getSelectingPlayers(this: void): PlayerColor[];
 
   /**
    * Current state ID (index) an object is in. Returns -1 if there are no other states. State ids (indexes) start at 1.
@@ -1184,13 +1181,16 @@ interface GObject extends GlobalConstructor {
 
   /* Set Functions */
 
+  /** Change the supplied settings. Unsupported objects and invalid changes return false. */
+  setBehavior(this: void, parameters: SetBehaviorParameters): boolean;
+
   /**
    * Sets the Color tint.
    *
    * @param {Color} Color The color.
    * @returns {boolean} True if it succeeds, false if it fails.
    */
-  setColorTint(this: void, Color: ColorInput): boolean;
+  setColorTint(this: void, color: ColorInput | ColorLiteral): boolean;
 
   /**
    * Sets a custom Object's properties.
@@ -1243,10 +1243,10 @@ interface GObject extends GlobalConstructor {
   /**
    * Sets the Object's rotation value i.e. physically rotates the object.
    *
-   * @param {VectorInput | number | string} rotation_value A rotation value.
+   * @param {number | string} rotation_value A rotation value.
    * @returns {boolean} True if it succeeds, false if it fails.
    */
-  setRotationValue(this: void, rotation_value: VectorInput | number | string): boolean;
+  setRotationValue(this: void, rotation_value: number | string): boolean;
 
   /**
    * Sets rotation values of an object. Rotation values are used to give value to different rotations (like dice).
@@ -1283,29 +1283,14 @@ interface GObject extends GlobalConstructor {
    */
   addAttachment(this: void, Object: GObject): boolean;
 
-  /**
-   * @callback AddContextMenuItemCallback
-   * @param {ColorLiteral} player_color Player Color who selected the menu item.
-   * @param {Vector} object_position Position of object.
-   * @param {this} object Object in question.
-   */
-  /**
-   * Adds a menu item to the objects right-click context menu.
-   *
-   * @param {string} label Label for the menu item.
-   * @param {AddContextMenuItemCallback} callback Execute if menu item is selected. Called as callback(player_color, object_position, object)
-   * @param {boolean} [keep_open=false] Keep context menu open after menu item was selected.
-   * @returns {boolean} True if it succeeds, false if it fails.
-   */
+  /** Register a menu action or a submenu on this object. */
+  addContextMenuItem(this: void, entry: ContextMenuEntry<ObjectContextMenuCallback<this>>): boolean;
   addContextMenuItem(
+    this: void,
     label: string,
-    callback: (
-      this: void,
-      player_color: ColorLiteral,
-      object_position: Vector,
-      object: this
-    ) => void,
-    keep_open?: boolean
+    callback: ObjectContextMenuCallback<this>,
+    keep_open?: boolean,
+    icon?: string
   ): boolean;
 
   /**
@@ -1332,15 +1317,16 @@ interface GObject extends GlobalConstructor {
   clone(this: void, parameters: CloneParameters): this;
 
   /**
-   * Cuts (splits) a deck at the given card count. In other words, it counts down from the top of the deck and makes a new deck of that size and puts the remaining cards in the other pile.
-   *
-   * After the cut, the resulting decks much each have at least 2 cards. This means the parameter used must be between 2 and totalNumberOfCards - 2.
-   *
-   * @important New decks take a frame to be created. This means trying to act on them immediately will not work. Use a coroutine or timer to add a delay.
-   * @param {number} [count] How many cards down to cut the deck. If no value is provided the deck is cut in half.
-   * @returns {GObject[]} The cut.
+   * Cuts the deck in half and reports whether the cut succeeded.
    */
-  cut(this: void, count?: number): GObject[];
+  cut(this: void, count?: undefined): boolean;
+  /**
+   * Cuts count cards off the top and returns one table with the lower and upper piles.
+   * Returns nil if either pile would have fewer than two cards.
+   * Wait one frame before using the new decks.
+   */
+  cut(this: void, count: number): [lower: GObject, upper: GObject] | undefined;
+  cut(this: void, count: number | undefined): boolean | [lower: GObject, upper: GObject] | undefined;
 
   /**
    * Deals Objects.Will deal from decks/bags/stacks as well as individual items. If dealing an individual item to a hand zone, it is a good idea to make sure that its Member Variable for use_hands is true.
@@ -1348,9 +1334,16 @@ interface GObject extends GlobalConstructor {
    * @param {number} number How many to deal.
    * @param {ColorLiteral} [player_color] The Player Color to deal to. Defaults to "". If not supplied, it will attempt to deal to all seated players.
    * @param {number} [index] Index of hand zone to deal to. Defaults to the first created hand zone.
+   * @param {boolean} [deal_from_bottom] Deal from the bottom of the deck.
    * @returns {boolean} True if it succeeds, false if it fails.
    */
-  deal(this: void, number: number, player_color?: ColorLiteral, index?: number): boolean;
+  deal(
+    this: void,
+    number: number,
+    player_color?: ColorLiteral,
+    index?: number,
+    deal_from_bottom?: boolean
+  ): boolean;
 
   /**
    * Deals from a deck to a position relative to the hand zone.
@@ -1362,7 +1355,7 @@ interface GObject extends GlobalConstructor {
    */
   dealToColorWithOffset(
     this: void,
-    offset: Vector,
+    offset: VectorInput,
     flip: boolean,
     player_color: ColorLiteral
   ): GObject;
@@ -1403,41 +1396,34 @@ interface GObject extends GlobalConstructor {
    */
   flip(this: void): boolean;
 
-  /**
-   * Removes a highlight from around an Object.
-   *
-   * @param {ColorLiteral} [color] The color.
-   * @returns {boolean} True if it succeeds, false if it fails.
-   */
-  highlightOff(this: void, color?: ColorLiteral): boolean;
+  /** A player list limits removal to those players. A legacy color argument clears it for everyone. */
+  highlightOff(this: void, players?: PlayerColor[] | ColorLiteral): boolean;
 
-  /**
-   * Creates a highlight around an Object. duration is optional and specified in seconds, when omitted the Object remains highlighted.
-   *
-   * @param {ColorLiteral} [color] The color.
-   * @param {number} [duration] The duration.
-   * @returns {boolean} True if it succeeds, false if it fails.
-   */
-  highlightOn(this: void, color?: ColorLiteral, duration?: number): boolean;
+  /** When duration is omitted, the highlight stays until highlightOff. */
+  highlightOn(this: void, color: ColorLiteral | ColorInput, players: PlayerColor[]): boolean;
+  highlightOn(
+    this: void,
+    color: ColorLiteral | ColorInput,
+    duration?: number,
+    players?: PlayerColor[]
+  ): boolean;
 
-  /**
-   * Joints objects together, in the same way the Joint tool does.
-   *
-   * Using obj.jointTo(), with no object or parameter used as arguments, will remove all joints from that Object.
-   *
-   * @param {GObject} object The Object that the selected object will be jointed to.
-   * @param {JointToParameters} parameters A table of parameters. Which parameters depends on the joint type.
-   * @returns {boolean} True if it succeeds, false if it fails.
-   */
-  jointTo(this: void, object: GObject, parameters: JointToParameters): boolean;
+  /** Request removal of all joints. TTS returns nil for this form. */
+  jointTo(this: void): void;
+  /** Connect two objects and return whether the operation succeeded. */
+  jointTo(this: void, object: GObject, parameters?: JointToParameters): boolean;
 
   /**
    * Places an object into a container (chip stacks/bags/decks). If neither Object is a container, but they are able to be combined (like with 2 cards), then they form a deck/stack.
    *
    * @param {GObject} put_object The object to place inside this container.
+   * @param {number} [index] Zero-based position in a bag or deck. Omit or pass -1 for default placement.
    * @returns {GObject} The container is returned as the Object reference. Either this is the container/deck/stack the other Object was placed into, or the deck/stack that was formed by the putObject action.
    */
-  putObject(this: void, put_object: GObject): GObject;
+  putObject(this: void, put_object: GObject, index?: number): GObject;
+
+  /** Moves a card from the player's hand into their stash. */
+  moveToHandStash(this: void): boolean;
 
   /**
    * Shuffles deck/bag, rolls dice/coin, lifts other objects into the air. Same as pressing R by default. If the optional parameter color is used, this function will trigger onObjectRandomized(), passing that player color.
@@ -1454,6 +1440,12 @@ interface GObject extends GlobalConstructor {
    * @returns {boolean} True if it succeeds, false if it fails.
    */
   registerCollisions(this: void, stay?: boolean): boolean;
+
+  /** Forward contact enter and exit events for this object to Global. */
+  registerContacts(this: void): boolean;
+
+  /** Forward trigger enter and exit events for this object's trigger volumes to Global. */
+  registerTriggers(this: void): boolean;
 
   /**
    * Returns Object reference of itself after it respawns itself. This function causes the Object to be deleted and respawned instantly to refresh it, so its old Object reference will no longer be valid.
@@ -1554,6 +1546,12 @@ interface GObject extends GlobalConstructor {
    */
   unregisterCollisions(this: void): boolean;
 
+  /** Stop forwarding contact events. Returns true if a registration was removed. */
+  unregisterContacts(this: void): boolean;
+
+  /** Stop forwarding trigger events. Returns true if a registration was removed. */
+  unregisterTriggers(this: void): boolean;
+
   /* Component Functions */
 
   /**
@@ -1585,7 +1583,7 @@ interface GObject extends GlobalConstructor {
    * @param {string} name The name.
    * @returns {Component} The component in children.
    */
-  getComponentInChildren(this: void, name: string): Component;
+  getComponentInChildren(this: void, name: string): Component | undefined;
 
   /**
    * Returns the Object's list of Components. name is optional, when specified only Components with specified name will be included.
@@ -1602,6 +1600,12 @@ interface GObject extends GlobalConstructor {
    * @returns {Component[] | undefined} The components in children. or undefined if the name cannot be found.
    */
   getComponentsInChildren(this: void, name?: string): Component[] | undefined;
+
+  /** Materials on this object. */
+  getMaterials(this: void): Material[];
+
+  /** Materials on this object and its children, in depth-first order. */
+  getMaterialsInChildren(this: void): Material[];
 
   /* Hide Functions */
 
@@ -1646,10 +1650,6 @@ interface GObject extends GlobalConstructor {
   UI: UIConstructor;
 }
 
-interface GObjectConstructor {
-  new: (this: void, value: string) => GObject;
-}
-
 /**
  * The Object class represents any entity within tabletop simulator. Once you have a reference to an object in your script you can call functions on it directly. Example: obj.getPosition(...).
  *
@@ -1659,8 +1659,30 @@ interface GObjectConstructor {
  *
  *  Getting it as a return from another function, like with spawnObject(...).
  */
-declare var GObject: GObjectConstructor;
-declare var self: GObjectConstructor;
+declare var self: GObject;
+
+type ObjectContextMenuCallback<T extends GObject> = (
+  this: void,
+  player_color: PlayerColor,
+  object_position: Vector,
+  object: T
+) => void;
+
+type ObjectBehavior = {
+  interaction: 'Generic' | 'Figurine' | 'Dice' | 'Coin' | 'Board';
+  container: 'None' | 'Bag' | 'InfiniteBag';
+  stackable: boolean;
+  impact_material: 'Default' | 'None' | 'Plastic' | 'Wood' | 'Metal' | 'Cardboard' | 'Glass' | 'Felt';
+};
+
+/** Offer the same spelling choices as ColorLiteralIgnoreCase. */
+type BehaviorSpelling<Name extends string> = Name | Lowercase<Name> | Uppercase<Name>;
+
+type SetBehaviorParameters = {
+  [Key in keyof ObjectBehavior]?: ObjectBehavior[Key] extends string
+    ? BehaviorSpelling<ObjectBehavior[Key]>
+    : ObjectBehavior[Key];
+};
 
 type Bounds = {
   /**
@@ -1679,7 +1701,7 @@ type Bounds = {
   offset: Vector;
 };
 
-type CommonButtonParameters = {
+type CommonButtonParameters<Tint = ColorInput | ColorLiteral> = {
   /**
    * function name for (obj: GObject, player_clicker_color: ColorLiteral, alt_click: boolean) => void
    */
@@ -1728,22 +1750,22 @@ type CommonButtonParameters = {
   /**
    *
    */
-  color?: Color;
+  color?: Tint;
 
   /**
    *
    */
-  font_color?: Color;
+  font_color?: Tint;
 
   /**
    *
    */
-  hover_color?: Color;
+  hover_color?: Tint;
 
   /**
    *
    */
-  press_color?: Color;
+  press_color?: Tint;
 
   /**
    *
@@ -1751,7 +1773,7 @@ type CommonButtonParameters = {
   tooltip?: string;
 };
 
-type CommonInputParameters = {
+type CommonInputParameters<Tint = ColorInput | ColorLiteral> = {
   /**
    * function name for (
    *   obj: GObject,
@@ -1805,12 +1827,12 @@ type CommonInputParameters = {
   /**
    *
    */
-  color?: Color;
+  color?: Tint;
 
   /**
    *
    */
-  font_color?: Color;
+  font_color?: Tint;
 
   /**
    *
@@ -1881,10 +1903,9 @@ declare const enum TabAction {
 }
 
 type EditButtonParameters = {
-  /**
-   *
-   */
   index: number;
+  /** Use each player's theme when the button has no explicit colors. */
+  use_player_theme?: boolean;
 } & CommonButtonParameters;
 
 type EditInputParameters = {
@@ -1894,8 +1915,22 @@ type EditInputParameters = {
   index: number;
 } & CommonInputParameters;
 
-type RequiredButtonParameters = Required<EditButtonParameters>;
-type RequiredInputParameters = Required<EditInputParameters>;
+/** TTS omits unset tooltips and input labels when reading controls back. */
+type ControlState = {
+  index: number;
+  pivot: number;
+  use_player_theme: boolean;
+  alignment: Alignment;
+  tooltip?: string;
+};
+type RequiredButtonParameters = Required<Omit<CommonButtonParameters<Color>, 'tooltip'>> &
+  ControlState;
+type RequiredInputParameters = Required<Omit<CommonInputParameters<Color>, 'label' | 'tooltip'>> &
+  ControlState & {
+    label?: string;
+    hover_color: Color;
+    press_color: Color;
+  };
 
 type CustomAssetBundle = {
   /**
@@ -1972,7 +2007,7 @@ type CustomCard = {
    *
    * Defaults to false.
    */
-  sideways?: string;
+  sideways?: boolean;
 };
 
 type CustomDeck = {
@@ -2062,6 +2097,9 @@ type CustomFigurine = {
    * Defaults to "image".
    */
   image_secondary?: string;
+
+  /** Scale the image and collider independently of the base. Defaults to 1. */
+  image_scalar?: number;
 };
 
 type CustomModel = {
@@ -2199,6 +2237,12 @@ type CustomToken = {
    */
   image: string;
 
+  /** Optional back image. The front image still determines the shape and collider. */
+  image_secondary?: string;
+
+  /** Alias for image_secondary. */
+  image_bottom?: string;
+
   /**
    * How thick the token is.
    *
@@ -2280,6 +2324,8 @@ type CustomObject =
   | CustomToken;
 
 type FogOfWarReveal = {
+  fov?: number;
+  fov_offset?: number;
   /**
    * Can the Object currently be seen by players?
    */
@@ -2338,7 +2384,7 @@ type Joint = {
   /**
    *
    */
-  connector_anchor: Vector;
+  connected_anchor: Vector;
 
   /**
    *
@@ -2432,7 +2478,7 @@ type ObjectData = {
   tags: string[];
 };
 
-type RotationValuePair = {
+type RotationValuePair<T = VectorInput> = {
   /**
    * Value associated with the rotation. Should be a float, or int.
    *
@@ -2443,7 +2489,7 @@ type RotationValuePair = {
   /**
    *  The rotation of the Object that corresponds with the provided value.
    */
-  rotation: Vector | number | string;
+  rotation: T;
 };
 
 type State = {
@@ -2667,6 +2713,8 @@ type JointCommon = {
   type: 'Fixed' | 'Spring' | 'Hinge';
   collision?: boolean;
   break_force?: number;
+  /** TTS uses this spelling in getJoints and jointTo. */
+  break_torgue?: number;
 };
 
 type JointSpring = {
