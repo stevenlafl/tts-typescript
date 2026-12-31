@@ -3,108 +3,135 @@
 
 interface Physics {}
 
+/**
+ * Physics settings and collision queries for the current game.
+ *
+ * @see {@link https://api.tabletopsimulator.com/physics/ | Physics}
+ */
 interface PhysicsConstructor {
-  /**
-   * The play area being used (ie. how far from middle you can get). Values from 0 - 1. Default is 0.5
-   */
+  /** How far play extends from the center. Ranges from 0 to 1 and defaults to 0.5. */
   play_area: number;
 
   /**
-   * Returns Table containing information on hit Objects. There are three kinds of casts:
+   * Traces a ray or sweeps a sphere or box. Returns hits in contact order, nearest first.
+   * Check for an empty array before reading the first hit.
    *
-   * It draws the imaginary cast, then moves the rap/box/sphere along that path instantly. The debug Bool in the parameters allows you to see this shape, to aid in setup, but the visual is not instant (due to that making it pointless, if you can't see it).
+   * Running 30 or more casts at once can stall or crash the game. Spread large batches
+   * across frames.
    *
-   * @warning Physics casts are somewhat expensive. When running 30+ at once it will cause your game to stutter and/or crash. Do not overuse.
-   *
-   * @param {CastParameters} parameters A Table of parameters used to guide the function.
-   * @returns {HitObjects} Table containing information on hit Objects.
+   * @example
+   * ```ts
+   * const hits = Physics.cast({
+   *   type: CastType.Ray,
+   *   origin: Vector(0, 10, 0),
+   *   direction: Vector(0, -1, 0),
+   *   max_distance: 12,
+   * });
+   * const first = hits[0];
+   * if (first !== undefined) log(first.hit_object.getGUID(), 'Nearest hit');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/physics/#cast | cast}
    */
   cast(this: void, parameters: CastParameters): HitObjects[];
 
   /**
-   * Returns directional Vector of the direction gravity is pulling.
+   * Returns the gravity vector. Its length gives the strength of the pull.
    *
-   * @returns {Vector} The directional Vector of the direction gravity is pulling.
+   * @example
+   * ```ts
+   * const gravity = Physics.getGravity();
+   * log(gravity.magnitude(), 'Gravity strength');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/physics/#getgravity | getGravity}
    */
   getGravity(this: void): Vector;
 
   /**
-   * Sets the direction gravity pulls.
+   * Sets gravity for the whole game. A negative Y component pulls objects downward.
    *
-   * @param {VectorInput} direction The new direction gravity pulls.
-   * @returns {boolean} True if the direction gravity pulls was set, false otherwise.
+   * @example
+   * ```ts
+   * const halfGravity = Physics.getGravity().scale(0.5);
+   * Physics.setGravity(halfGravity);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/physics/#setgravity | setGravity}
    */
   setGravity(this: void, direction: VectorInput): boolean;
 }
 
 /**
- * Physics, a static global class, allows access to casts and gravity. Physics casts are a way to detect Objects. You call these functions like this: Physics.getGravity(). This class also allows you to access elements of the environment.
+ * Finds objects with casts and controls the play area and gravity.
  *
- * For more information on physics casts in Unity, refer to the Unity documentation under BoxCast/RayCast/SphereCast.
+ * @see {@link https://api.tabletopsimulator.com/physics/ | Physics}
  */
 declare var Physics: PhysicsConstructor;
 
+/**
+ * Shape to trace with `Physics.cast`. Rays ignore `size` and `orientation`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/physics/#cast | Cast shapes}
+ */
 declare const enum CastType {
   Ray = 1,
   Sphere = 2,
-  Box = 3
+  Box = 3,
 }
 
+/**
+ * Shape, starting position and travel for a single cast. For a stationary sphere,
+ * set `max_distance` to 0 and use the same radius on all three axes.
+ *
+ * @example
+ * ```ts
+ * const nearby = Physics.cast({
+ *   type: CastType.Sphere,
+ *   origin: self.getPosition(),
+ *   size: Vector(3, 3, 3),
+ *   direction: Vector(0, 1, 0),
+ *   max_distance: 0,
+ * });
+ * log(nearby.length, 'Objects in range');
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/physics/#cast | Cast parameters}
+ */
 type CastParameters = {
-  /**
-   * Position of the starting point. Defaults to {x=0, y=0, z=0}.
-   */
+  /** Starting position in world coordinates. */
   origin?: VectorInput;
 
-  /**
-   * A direction for the cast to move in. Cast is motionless without a direction.
-   */
+  /** Direction of travel. Without a direction the shape stays at its origin. */
   direction?: VectorInput;
 
-  /**
-   * The type of cast. 1 = Ray, 2 = Sphere, 3 = Box. Defaults to 1.
-   */
+  /** Choose a ray, sphere or box with `CastType`. */
   type?: CastType;
 
-  /**
-   * Size of the cast shape. Sphere/Box only. Defaults to {x=0, y=0, z=0}.
-   */
+  /** Sphere radius on each axis or box dimensions. */
   size?: VectorInput;
 
-  /**
-   * Rotation of the cast shape. Box only. Defaults to {x=0, y=0, z=0}
-   */
+  /** Rotation of the box in degrees. Defaults to no rotation. */
   orientation?: VectorInput;
 
-  /**
-   * How far the cast will travel. Defaults to infinity. Won't move without direction.
-   */
+  /** Maximum travel distance. Defaults to infinity. Use 0 to test only the starting volume. */
   max_distance?: number;
 
-  /**
-   * If the cast is visualized for the user. Defaults to false.
-   */
+  /** Draws the cast for inspection. Results return immediately, before the animation finishes. */
   debug?: boolean;
 };
 
+/**
+ * One contact in the array returned by `Physics.cast`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/physics/#cast | Cast results}
+ */
 type HitObjects = {
-  /**
-   * Position the cast impacted the Object.
-   */
+  /** Point of contact in world coordinates. */
   point: Vector;
 
-  /**
-   * The surface normal of the impact point.
-   */
+  /** Surface normal at the contact point. */
   normal: Vector;
 
-  /**
-   * Distance between cast origin and impact point.
-   */
+  /** Distance from the cast origin to the contact point. */
   distance: number;
 
-  /**
-   * An Object reference to the Object hit by the cast.
-   */
+  /** The object the cast touched. */
   hit_object: GObject;
 };

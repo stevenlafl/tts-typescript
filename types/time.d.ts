@@ -1,26 +1,34 @@
 interface Time {}
 
+/**
+ * Unity's frame and physics clocks.
+ * @see {@link https://api.tabletopsimulator.com/time/ | Time}
+ */
 interface TimeConstructor {
-  /**
-   * The current time. Works like os.time() but is more accurate. Read only.
-   */
+  /** Seconds since the game started. Subtract an earlier reading to measure elapsed time. */
   readonly time: number;
 
-  /**
-   * The amount of time since the last frame. Read only.
-   */
+  /** Seconds since the previous frame. Multiply a speed by this to get the distance per frame. */
   readonly delta_time: number;
 
-  /**
-   * The interval (in seconds) between physics updates. Read only.
-   */
+  /** Seconds between physics updates. */
   readonly fixed_delta_time: number;
-  /** Seconds since startup at the beginning of the last physics update. */
+
+  /** Seconds from game startup to the start of the most recent physics update. */
   readonly fixed_time: number;
+
+  /** Number of frames since the game started. */
   readonly frame_count: number;
 }
 
 /**
- * Time, not to be confused with the deprecated Timer class, is a static global class which provides access to Unity's time information.
+ * Read the game clock or count frames. Use `Wait` to schedule a callback.
+ *
+ * @example
+ * ```ts
+ * const start = Time.time;
+ * Wait.frames(() => log(Time.time - start, 'Seconds for 60 frames'), 60);
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/time/ | Time}
  */
 declare var Time: TimeConstructor;

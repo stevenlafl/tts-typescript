@@ -1,45 +1,77 @@
 /// <reference path="../color.d.ts" />
 
 /**
- * The TextTool behavior is present on 3DText objects i.e those created with the text tool.
+ * Text and font settings for a 3D Text object on the table.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/texttool/ | TextTool}
  */
 interface TextTool {
   /**
-   * Returns Table of font Color.
+   * Returns the current font color as a {@link Color}.
+   *
+   * @example
+   * ```ts
+   * const color = self.TextTool?.getFontColor();
+   * if (color) log(color.toHex(), 'Label color');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/texttool/#getfontcolor | getFontColor}
    */
   getFontColor(this: void): Color;
 
   /**
-   * Returns Int of the font size.
+   * Returns the current font size as a whole number.
+   *
+   * @example
+   * ```ts
+   * const label = self.TextTool;
+   * if (label) label.setFontSize(label.getFontSize() + 2);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/texttool/#getfontsize | getFontSize}
    */
   getFontSize(this: void): number;
 
   /**
-   * Returns the current text. Behaves the same as Object's getValue().
+   * Reads the same text as `self.getValue()` on a 3D Text object.
+   *
+   * @example
+   * ```ts
+   * const label = self.TextTool;
+   * if (label && label.getValue() === '') label.setValue('Reserve');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/texttool/#getvalue | getValue}
    */
   getValue(this: void): string;
 
   /**
-   * Sets font Color.
+   * Changes the color of the entire label.
    *
-   * @param {Color} font_color The new font Color.
-   * @returns {boolean} True if the font Color was set, false otherwise.
+   * @example
+   * ```ts
+   * self.TextTool?.setFontColor(Color(1, 0.8, 0.2));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/texttool/#setfontcolor | setFontColor}
    */
   setFontColor(this: void, font_color: Color): boolean;
 
   /**
-   * Sets font size.
+   * Sets the font size for the entire label. Use a whole number.
    *
-   * @param {number} font_size The new font size.
-   * @returns {boolean} True if the font size was set, false otherwise.
+   * @example
+   * ```ts
+   * self.TextTool?.setFontSize(36);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/texttool/#setfontsize | setFontSize}
    */
   setFontSize(this: void, font_size: number): boolean;
 
   /**
-   * Sets the current text. Behaves the same as Object's setValue(...).
+   * Replaces the displayed text.
    *
-   * @param {string} text The new text.
-   * @returns {boolean} True if the text was set, false otherwise.
+   * @example
+   * ```ts
+   * self.TextTool?.setValue('Draw pile');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/texttool/#setvalue | setValue}
    */
   setValue(this: void, text: string): boolean;
 }

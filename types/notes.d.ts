@@ -1,90 +1,108 @@
 interface Notes {}
 
+/**
+ * The game's notebook tabs and the separate on-screen notes panel.
+ * @see {@link https://api.tabletopsimulator.com/notes/ | Notes}
+ */
 interface NotesConstructor {
-  /* Notebook Functions */
-
   /**
-   * Add a new notebook tab. If it failed to create a new tab, a -1 is returned instead. Indexes for notebook tabs begin at 0.
+   * Adds a tab. TTS 2.0 returns the new tab count, or -1 for an empty title.
+   * Subtract one from a successful result to get the new tab's index.
    *
-   * @param {AddNotebookTabParameters} parameters A Table containing spawning parameters.
-   * @returns {number} The index of the new tab.
+   * @example
+   * ```ts
+   * const count = Notes.addNotebookTab({ title: 'Expedition log' });
+   * if (count > 0) Notes.editNotebookTab({ index: count - 1, body: 'Day 1' });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/notes/#addnotebooktab | Notes.addNotebookTab}
    */
   addNotebookTab(this: void, parameters: AddNotebookTabParameters): number;
 
   /**
-   * Edit an existing Tab in the notebook. Indexes for notebook tabs begin at 0.
+   * Updates a tab by its zero-based index. Omitted fields keep their current values.
    *
-   * @param {EditNotebookTabParameters} parameters A Table containing spawning parameters.
-   * @returns {boolean} True if the tab was edited, false otherwise.
+   * @example
+   * ```ts
+   * const tab = Notes.getNotebookTabs().find((t) => t.title === 'Expedition log');
+   * if (tab) Notes.editNotebookTab({ index: tab.index, body: tab.body + '\nDay 2' });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/notes/#editnotebooktab | Notes.editNotebookTab}
    */
   editNotebookTab(this: void, parameters: EditNotebookTabParameters): boolean;
 
   /**
-   * Returns a Table containing data on all tabs in the notebook. Indexes for notebook tabs begin at 0.
+   * Lists every notebook tab with its title, text, player color and zero-based index.
    *
-   * @returns {Table} Table containing data on all tabs in the notebook.
+   * @example
+   * ```ts
+   * for (const tab of Notes.getNotebookTabs()) {
+   *   if (tab.color === 'Grey') log(tab.title);
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/notes/#getnotebooktabs | Notes.getNotebookTabs}
    */
   getNotebookTabs(this: void): Required<EditNotebookTabParameters>[];
 
   /**
-   * Remove a notebook tab. Notebook tab indexes begin at 0.
+   * Deletes a tab by its zero-based index. Read the indexes again after a deletion.
    *
-   * @param {number} index The index of the tab to remove.
-   * @returns {boolean} True if the tab was removed, false otherwise.
+   * @example
+   * ```ts
+   * const draft = Notes.getNotebookTabs().find((t) => t.title === 'Draft' && t.body === '');
+   * if (draft) Notes.removeNotebookTab(draft.index);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/notes/#removenotebooktab | Notes.removeNotebookTab}
    */
   removeNotebookTab(this: void, index: number): boolean;
 
-  /* Notes Functions */
-
   /**
-   * Returns the contents of the on-screen notes section.
+   * Reads the text in the on-screen notes panel.
    *
-   * @return {string} The contents of the on-screen notes section.
+   * @example
+   * ```ts
+   * if (Notes.getNotes() === '') Notes.setNotes('Draw five cards.');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/notes/#getnotes | Notes.getNotes}
    */
   getNotes(this: void): string;
 
   /**
-   * Replace the text in the notes window with the string. The notes is an area which displays text in the lower-right corner of the screen.
+   * Replaces the on-screen notes. Pass an empty string to clear the panel.
    *
-   * @param {string} notes The new text for the notes window.
+   * @example
+   * ```ts
+   * Notes.setNotes('Round 2\nReturn spent tokens to the bank.');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/notes/#setnotes | Notes.setNotes}
    */
   setNotes(this: void, notes: string): boolean;
 }
 
 /**
- * Notes, a static global class, allows access to the on-screen notes and the notebook.
- *
- * Example function call: Notes.setNotes()
+ * Use `Notes` for the notebook and the on-screen notes panel.
+ * @see {@link https://api.tabletopsimulator.com/notes/ | Notes}
  */
 declare var Notes: NotesConstructor;
 
 type CommonNotebookTabParameters = {
-  /**
-   * Text to place into the body of the new tab. Defaults to "".
-   */
+  /** Tab contents. New tabs start empty. */
   body?: string;
 
-  /**
-   * Player Color for the new tab's color. Defaults to "Grey".
-   */
+  /** Player color for this tab. New tabs default to Grey. */
   color?: ColorLiteral;
 };
 
+/** Settings for {@link Notes.addNotebookTab}. */
 type AddNotebookTabParameters = CommonNotebookTabParameters & {
-  /**
-   * Title for the new tab.
-   */
+  /** The new tab needs a nonempty title. */
   title: string;
 };
 
+/** Changes to one tab for {@link Notes.editNotebookTab}. */
 type EditNotebookTabParameters = CommonNotebookTabParameters & {
-  /**
-   * Index number for the tab.
-   */
+  /** Zero-based index from {@link Notes.getNotebookTabs}. */
   index: number;
 
-  /**
-   * Title for the new tab. Defaults to the current title of the tab begin edited.
-   */
+  /** New title for this tab. */
   title?: string;
 };

@@ -16,6 +16,7 @@
 /// <reference path="./base.d.ts" />
 /// <reference path="./color.d.ts" />
 /// <reference path="./extras.d.ts" />
+/// <reference path="./events.d.ts" />
 /// <reference path="./grid.d.ts" />
 /// <reference path="./hands.d.ts" />
 /// <reference path="./info.d.ts" />

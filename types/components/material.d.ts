@@ -1,39 +1,52 @@
 /// <reference path="gameobject.d.ts" />
 
 /**
- * The Material of a Renderer component is the primary method of controlling that object's appearance.
+ * A Unity renderer material. The shader determines which properties you can read or change.
+ *
+ * @see {@link https://api.tabletopsimulator.com/components/material/ | Material}
  */
 interface Material {
-  /**
-   * The GameObject the Material is attached to.
-   */
+  /** The Unity object whose renderer uses this material. */
   game_object: GameObject;
 
-  /**
-   * The name of the Shader used by the Material.
-   */
+  /** Name of the shader that draws this material. */
   shader: string;
 
   /**
-   * Obtains the value of a given Variable on a Material.
+   * Reads a shader property by its exact name, including any leading underscore.
    *
-   * @param {string} name The name of the Variable.
-   * @returns {any} The value of the Variable.
+   * @example
+   * ```ts
+   * const material = self.getMaterials()[0];
+   * if (material?.getVars()._Color !== undefined) log(material.get('_Color'));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/components/material/#get | get}
    */
-  get(this: void, name?: string): any;
+  get(this: void, name: string): any;
 
   /**
-   * Returns a table mapping Var names () to their type, which is also represented as a .
+   * Maps shader property names to their type names. Check this map before setting a property.
    *
-   * @returns {Record<string, string>} A table mapping Var names to their type.
+   * @example
+   * ```ts
+   * for (const material of self.getMaterials()) {
+   *   log(material.getVars(), material.shader);
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/components/material/#getvars | getVars}
    */
   getVars(this: void): Record<string, string>;
 
   /**
-   * Sets the Var of the specified {@link name} to the provided {@link value}.
+   * Writes a shader property. Match the value to the type in {@link Material.getVars}.
    *
-   * @param {string} name The name of the Var.
-   * @param {any} value The value to set the Var to.
+   * @example
+   * ```ts
+   * for (const material of self.getMaterials()) {
+   *   if (material.getVars()._Color !== undefined) material.set('_Color', Color(0.9, 0.6, 0.2));
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/components/material/#set | set}
    */
-  set(this: void, name?: string, value?: any): boolean;
+  set(this: void, name: string, value: any): boolean;
 }

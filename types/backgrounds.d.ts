@@ -1,41 +1,63 @@
 interface Backgrounds {}
 
 /**
- * Backgrounds is a global which provides the ability to interact with the background.
+ * The named backdrops and custom images available through `Backgrounds`.
+ *
+ * @see {@link https://api.tabletopsimulator.com/backgrounds/ | Backgrounds}
  */
 interface BackgroundsConstructor {
   /**
-   * Returns the current background name.
+   * Returns the internal name, such as `Sky_Downtown`. For a custom image, keep the URL too.
    *
-   * @return {string} The current background name.
+   * @example
+   * ```ts
+   * log(Backgrounds.getBackground(), 'Current background');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/backgrounds/#function-summary | getBackground}
    */
   getBackground(this: void): string;
 
   /**
-   * Returns the image URL of the current custom background, or nil if the current background is not custom.
+   * Returns the image URL for a custom background or `undefined` for a built-in one.
    *
-   * @return {string} The image URL of the current custom background, or nil if the current background is not custom.
+   * @example
+   * ```ts
+   * const backdrop = Backgrounds.getCustomURL() ?? Backgrounds.getBackground();
+   * log(backdrop, 'Backdrop');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/backgrounds/#function-summary | getCustomURL}
    */
   getCustomURL(this: void): string | undefined;
 
   /**
-   * Replaces the current background with the background matching the specified name.
+   * Switches to a background by display name. Passing the internal `Sky_Downtown` name
+   * here throws in TTS 20.0.8.15. Use `setCustomURL` for an image URL.
    *
-   * @param {string} name The name of the background to set.
-   * @return {boolean} True if the background was set successfully, false otherwise.
+   * @example
+   * ```ts
+   * Backgrounds.setBackground('Downtown');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/backgrounds/#function-summary | setBackground}
    */
   setBackground(this: void, name: string): boolean;
 
   /**
-   * Replaces the current background with a custom background loaded from the specified url.
+   * Loads an image as the new background. You can call this on a built-in background.
    *
-   * @param {string} url The url of the image to use as the background.
-   * @return {boolean} True if the background was set successfully, false otherwise.
+   * @example
+   * ```ts
+   * function showPanorama(url: string) {
+   *   if (url !== Backgrounds.getCustomURL()) Backgrounds.setCustomURL(url);
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/backgrounds/#function-summary | setCustomURL}
    */
   setCustomURL(this: void, url: string): boolean;
 }
 
 /**
- * Backgrounds is a global which provides the ability to interact with the background.
+ * Controls the backdrop around the table. Use `Tables` to change the playing surface.
+ *
+ * @see {@link https://api.tabletopsimulator.com/backgrounds/ | Backgrounds}
  */
 declare var Backgrounds: BackgroundsConstructor;

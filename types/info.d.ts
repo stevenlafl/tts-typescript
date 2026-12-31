@@ -1,40 +1,38 @@
 interface Info {}
 
+/**
+ * Fields in the game's Options > Info menu.
+ *
+ * @see {@link https://api.tabletopsimulator.com/info/#member-variables | Game information}
+ */
 interface InfoConstructor {
-  /**
-   * The complexity of the current game/mod.
-   */
-  complexity: string;
+  /** Complexity rating listed for the game. */
+  complexity: string | undefined;
 
-  /**
-   * Name of the current game/mod.
-   */
+  /** Game or mod title. */
   name: string;
 
-  /**
-   * The number of players the current game/mod allows.
-   */
+  /** Minimum and maximum player counts, or `undefined` if unset. */
   number_of_players: [number, number] | undefined;
 
-  /**
-   * The amount of time the current game/mod takes.
-   */
+  /** Estimated play time as a range, or `undefined` if unset. */
   playing_time: [number, number] | undefined;
 
-  /**
-   * The tags associated with the current game/mod.
-   */
+  /** Tags players can use to find the game. */
   tags: string[];
 
-  /**
-   * The category of the current mod.
-   */
-  type: string;
+  /** Category of the mod. */
+  type: string | undefined;
 }
 
 /**
- * Info global allows you to manipulate the information about your game/mod, in the same way as the in-game Options -> Info menu.
+ * Game details that players can search in the server list and Steam Workshop.
  *
- * This information helps players find your game/mod within Tabletop Simulator's server list and via Steam Workshop's search/filter capabilities.
+ * @example
+ * ```ts
+ * Info.name = 'Harbor Race';
+ * Info.number_of_players = [2, 4];
+ * ```
+ * @see {@link https://api.tabletopsimulator.com/info/ | Info}
  */
 declare var Info: InfoConstructor;

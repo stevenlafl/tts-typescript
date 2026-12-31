@@ -1,49 +1,73 @@
 /// <reference path="../object.d.ts" />
 
 /**
- * The RPGFigurine behavior is present on Objects that are figurines with built-in animations i.e. RPG Kit objects.
+ * Animations and combat callbacks for RPG Kit figurines.
+ * Both callbacks are `undefined` until a script assigns them.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/rpgfigurine/ | RPGFigurine}
  */
 interface RPGFigurine {
-  // settable callbacks
-
   /**
-   * Executed when an attack is performed by the RPGFigurine Object.
+   * Assign a callback to receive the figurines in this attacker's arc.
+   * The game also calls {@link RPGFigurine.onHit} on each target that has a handler.
    *
-   * An attack is triggered via the context menu or by pressing the appropriate number key. If another RPGFigurine is within its attack arc, then onHit will be executed on the other figurine.
-   *
-   * @param {GObject[]} hitObjects The objects that were hit by the attack.
-   * @returns {boolean} True if the attack was successful, false otherwise.
+   * @example
+   * ```ts
+   * if (self.RPGFigurine) {
+   *   self.RPGFigurine.onAttack = targets => {
+   *     for (const target of targets) log(target.getName(), 'Hit');
+   *   };
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/rpgfigurine/#onattack | onAttack}
    */
-  onAttack(this: void, hitObjects: GObject[]): void;
+  onAttack?(this: void, hitObjects: GObject[]): void;
 
   /**
-   * Executed when the RPGFigurine Object is attacked.
+   * Assign a callback to receive the attacker when another figurine hits this one.
    *
-   * An attack is triggered via the context menu or by pressing the appropriate number key. If this RPGFigurine Object is within the attack radius of an attacker, this function will be executed.
-   *
-   * @param {GObject} attacker The object that attacked the RPGFigurine Object.
-   * @returns {boolean} True if the attack was successful, false otherwise.
+   * @example
+   * ```ts
+   * if (self.RPGFigurine) {
+   *   self.RPGFigurine.onHit = attacker => {
+   *     log(attacker.getName(), 'Attacker');
+   *   };
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/rpgfigurine/#onhit | onHit}
    */
-  onHit(this: void, attacker: GObject): void;
+  onHit?(this: void, attacker: GObject): void;
 
   /**
-   * Plays a random attack animation.
+   * Plays one of the figurine's attack animations at random.
    *
-   * @returns {boolean} True if the attack animation was played, false otherwise.
+   * @example
+   * ```ts
+   * self.RPGFigurine?.attack();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/rpgfigurine/#attack | attack}
    */
   attack(this: void): boolean;
 
   /**
-   * Changes the figurine's current mode. What the mode represents is based on the figurine.
+   * Switches the figurine's mode. The available modes depend on the model.
    *
-   * @returns {boolean} True if the mode was changed, false otherwise.
+   * @example
+   * ```ts
+   * self.RPGFigurine?.changeMode();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/rpgfigurine/#changemode | changeMode}
    */
   changeMode(this: void): boolean;
 
   /**
-   * Plays the death animation or causes it to return to life.
+   * Plays the death animation. Calling it on a dead figurine brings it back to life.
    *
-   * @returns {boolean} True if the figurine died or was revived, false otherwise.
+   * @example
+   * ```ts
+   * self.RPGFigurine?.die();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/rpgfigurine/#die | die}
    */
   die(this: void): boolean;
 }

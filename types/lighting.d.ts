@@ -2,114 +2,164 @@
 
 interface Lighting {}
 
+/**
+ * Source of ambient light. The gradient blends sky, horizon and ground colors.
+ *
+ * @see {@link https://api.tabletopsimulator.com/lighting/#ambient_type | Ambient light source}
+ */
 declare const enum LightSource {
   Background = 1,
-  Gradient = 2
+  Gradient = 2,
 }
 
+/**
+ * Settings in the Lighting menu. Call `Lighting.apply()` after the last change.
+ *
+ * @see {@link https://api.tabletopsimulator.com/lighting/ | Lighting}
+ */
 interface LightingConstructor {
-  /**
-   * The strength of the ambient light. Range = 0 to 4.
-   */
+  /** Strength of the ambient light, from 0 to 4. */
   ambient_intensity: number;
 
-  /**
-   * The source of ambient light. 1 = background, 2 = gradient.
-   */
+  /** Use `LightSource.Background` for the backdrop or `LightSource.Gradient` for custom colors. */
   ambient_type: LightSource;
 
-  /**
-   * The strength of the directional light shining down in the scene. Range = 0 to 4.
-   */
+  /** Strength of the light shining straight down on the table, from 0 to 4. */
   light_intensity: number;
 
-  /**
-   * How much the LUT contributes to the light.
-   */
+  /** Strength of the color correction from the lookup table (LUT). */
   lut_contribution: number;
 
-  /**
-   * The LUT index of the light.
-   */
+  /** Index of the selected color lookup table. */
   lut_index: number;
 
-  /**
-   * The URL of the LUT.
-   */
+  /** Image URL for a custom lookup table, or `undefined` when unset. */
   lut_url: string | undefined;
 
-  /**
-   * The strength of the reflections from the background. Range = 0 to 1.
-   */
+  /** Strength of background reflections on shiny objects, from 0 to 1. */
   reflection_intensity: number;
 
   /**
-   * Applies pending changes made via the Lighting class.
+   * Applies all pending lighting changes together.
    *
-   * @returns {boolean} True if the changes were applied, false otherwise.
+   * @example
+   * ```ts
+   * Lighting.light_intensity = 0.5;
+   * Lighting.ambient_intensity = 1.5;
+   * Lighting.apply();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#apply | apply}
    */
   apply(this: void): boolean;
 
   /**
-   * Returns Color Table of the gradient equator. Not used if {@link ambient_type} = 1.
+   * Returns the horizon color between the sky and ground in the ambient gradient.
    *
-   * @returns {Color} The Color Table of the gradient equator.
+   * @example
+   * ```ts
+   * const horizon = Lighting.getAmbientEquatorColor();
+   * log(horizon.toHex(false), 'Horizon RGB');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#getambientequatorcolor | getAmbientEquatorColor}
    */
   getAmbientEquatorColor(this: void): Color;
 
   /**
-   * Returns Color Table of the gradient ground. Not used if {@link ambient_type} = 1.
+   * Returns the color at the bottom of the ambient gradient.
    *
-   * @returns {Color} The Color Table of the gradient ground.
+   * @example
+   * ```ts
+   * const ground = Lighting.getAmbientGroundColor();
+   * const sky = Lighting.getAmbientSkyColor();
+   * log(ground.equals(sky), 'Ground and sky match');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#getambientgroundcolor | getAmbientGroundColor}
    */
   getAmbientGroundColor(this: void): Color;
 
   /**
-   * Returns Color Table of the gradient sky. Not used if {@link ambient_type} = 1.
+   * Returns the color at the top of the ambient gradient.
    *
-   * @returns {Color} The Color Table of the gradient sky.
+   * @example
+   * ```ts
+   * const sky = Lighting.getAmbientSkyColor();
+   * Lighting.setLightColor(sky);
+   * Lighting.apply();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#getambientskycolor | getAmbientSkyColor}
    */
   getAmbientSkyColor(this: void): Color;
 
   /**
-   * Returns Color Table of the directional light, which shines straight down on the table.
+   * Returns the color of the light shining down on the table.
    *
-   * @returns {Color} The Color Table of the directional light.
+   * @example
+   * ```ts
+   * const overhead = Lighting.getLightColor();
+   * log(overhead.toHex(false), 'Overhead light RGB');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#getlightcolor | getLightColor}
    */
   getLightColor(this: void): Color;
 
   /**
-   * Sets the color of the gradient equator. Not used if {@link ambient_type} = 1.
+   * Sets the horizon color. It affects the scene only in gradient mode.
    *
-   * @param {Color} tint The new color of the gradient equator.
+   * @example
+   * ```ts
+   * const sky = Lighting.getAmbientSkyColor();
+   * const ground = Lighting.getAmbientGroundColor();
+   * Lighting.ambient_type = LightSource.Gradient;
+   * Lighting.setAmbientEquatorColor(sky.lerp(ground, 0.5));
+   * Lighting.apply();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#setambientequatorcolor | setAmbientEquatorColor}
    */
   setAmbientEquatorColor(this: void, tint: ColorInput): boolean;
 
   /**
-   * Sets the color of the gradient ground. Not used if {@link ambient_type} = 1.
+   * Sets the color of ambient light from below. Select gradient mode to see it.
    *
-   * @param {Color} tint The new color of the gradient ground.
+   * @example
+   * ```ts
+   * Lighting.ambient_type = LightSource.Gradient;
+   * Lighting.setAmbientGroundColor(Color(0.25, 0.15, 0.1));
+   * Lighting.apply();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#setambientgroundcolor | setAmbientGroundColor}
    */
   setAmbientGroundColor(this: void, tint: ColorInput): boolean;
 
   /**
-   * Sets the color of the gradient sky. Not used if {@link ambient_type} = 1.
+   * Sets the color of ambient light from above. Select gradient mode to see it.
    *
-   * @param {Color} tint The new color of the gradient sky.
+   * @example
+   * ```ts
+   * Lighting.ambient_type = LightSource.Gradient;
+   * Lighting.setAmbientSkyColor(Color(0.55, 0.72, 1));
+   * Lighting.apply();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#setambientskycolor | setAmbientSkyColor}
    */
   setAmbientSkyColor(this: void, tint: ColorInput): boolean;
 
   /**
-   * Sets the color of the directional light, which shines straight down on the table.
+   * Tints the overhead light. Set `light_intensity` separately to change its brightness.
    *
-   * @param {Color} tint The new color of the directional light.
+   * @example
+   * ```ts
+   * Lighting.setLightColor(Color(1, 0.85, 0.6));
+   * Lighting.apply();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/lighting/#setlightcolor | setLightColor}
    */
   setLightColor(this: void, tint: ColorInput): boolean;
 }
 
 /**
- * Lighting, a static global class, is the in-game light of the map. It allows you to modify the lighting of the instance in the same way that the in-game lighting menu does. You call these functions like this: Lighting.apply().
+ * Controls lighting and color correction for the scene. Finish each batch of edits
+ * with `Lighting.apply()`.
  *
- * For more information on lighting in Unity, refer to the Unity documentation.
+ * @see {@link https://api.tabletopsimulator.com/lighting/ | Lighting}
  */
 declare var Lighting: LightingConstructor;

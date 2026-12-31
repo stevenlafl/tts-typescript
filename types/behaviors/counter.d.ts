@@ -1,40 +1,68 @@
 /**
- * The Counter behavior is present on the Counter object.
+ * Controls for the number shown on a Counter object.
+ *
+ * @see {@link https://api.tabletopsimulator.com/behavior/counter/ | Counter}
  */
 interface Counter {
   /**
-   * Resets Counter to 0.
+   * Resets the displayed number to zero.
    *
-   * @return {boolean} `true` if the Counter was reset, `false` otherwise.
+   * @example
+   * ```ts
+   * self.Counter?.clear();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/counter/#clear | clear}
    */
   clear(this: void): boolean;
 
   /**
-   * Reduces Counter's value by 1.
+   * Subtracts one from the displayed number.
    *
-   * @return {boolean} `true` if the Counter was decremented, `false` otherwise.
+   * @example
+   * ```ts
+   * const lives = self.Counter;
+   * if (lives && lives.getValue() > 0) lives.decrement();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/counter/#decrement | decrement}
    */
   decrement(this: void): boolean;
 
   /**
-   * Returns Counter's current value. This function behaves the same as Object's `getValue()`.
+   * Reads the same number as `self.getValue()` on a Counter.
    *
-   * @return {number} The current value of the Counter.
+   * @example
+   * ```ts
+   * const score = self.Counter?.getValue();
+   * if (score !== undefined && score >= 10) broadcastToAll('Game over');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/counter/#getvalue | getValue}
    */
   getValue(this: void): number;
 
   /**
-   * Increases Counter's value by 1.
+   * Adds one to the displayed number.
    *
-   * @return {boolean} `true` if the Counter was incremented, `false` otherwise.
+   * @example
+   * ```ts
+   * const round = self.Counter;
+   * if (round) {
+   *   round.increment();
+   *   log(round.getValue(), 'New round');
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/counter/#increment | increment}
    */
   increment(this: void): boolean;
 
   /**
-   * Sets the current value of the Counter. This function behaves the same as Object's `setValue()`.
+   * Replaces the displayed number. To add several points, read the current value first.
    *
-   * @param {number} value The new value of the Counter.
-   * @return {boolean} `true` if the Counter was set, `false` otherwise.
+   * @example
+   * ```ts
+   * const score = self.Counter;
+   * if (score) score.setValue(score.getValue() + 5);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/behavior/counter/#setvalue | setValue}
    */
   setValue(this: void, value: number): boolean;
 }

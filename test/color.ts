@@ -11,6 +11,8 @@ function colorTest(script_state: string) {
     Red: Color.new(255, 0, 0, 255),
   };
 
+  // @ts-expect-error Color.new also needs named channels or individual arguments.
+  Color.new([1, 0, 0]);
   let Purple: Color = Color({ r: 201, g: 0, b: 255 });
   let PurpleAlpha: Color = Color({ r: 201, g: 0, b: 255, a: 255 });
 
@@ -25,10 +27,12 @@ function colorTest(script_state: string) {
   Purple.setAt('a', 0);
   Purple.setAt(4, 0);
 
-  let col:Color = Purple.lerp(Color.new(0, 0, 0, 255), 0.5);
+  let col: Color = Purple.lerp(Color.new(0, 0, 0, 255), 0.5);
 
   colorIds = {
+    // @ts-expect-error TTS silently treats a tuple as opaque black.
     White: Color([254, 254, 254, 255]),
+    // @ts-expect-error RGB tuples have the same issue as RGBA tuples.
     Pink: Color([255, 0, 231]),
     Purple: Color({ r: 201, g: 0, b: 255 }),
     Blue: Color({ r: 0, g: 0, b: 255, a: 255 }),

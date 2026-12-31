@@ -1,68 +1,74 @@
 interface Timer {}
 
+/**
+ * Callbacks scheduled by name. Global and all object scripts share the same identifiers.
+ * @see {@link https://api.tabletopsimulator.com/timer/ | Timer}
+ */
 interface TimerConstructor {
   /**
-   * Creates a Timer. It will auto-delete once its repetitions have been completed.
+   * Call a named function after a delay. The timer removes itself after the last call.
+   * In an object script, put the callback on `globalThis` so TTS can find it by name.
+   *
+   * @deprecated Use `Wait.time` for seconds or `Wait.frames` for frames.
+   * @example
+   * ```ts
+   * Object.assign(globalThis, {
+   *   remind(this: void, data: { message: string }) {
+   *     print(data.message);
+   *   },
+   * });
+   * Timer.create({
+   *   identifier: 'turn-' + self.getGUID(),
+   *   function_name: 'remind',
+   *   parameters: { message: 'Ten seconds left!' },
+   *   delay: 50,
+   * });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/timer/#create | Timer.create}
    */
   create(this: void, parameters: CreateTimer): boolean;
 
   /**
-   * Destroys a Timer.
+   * Cancel a named timer before its next call. Use the same identifier you passed to `create`.
+   *
+   * @deprecated For callbacks scheduled with `Wait`, pass the numeric ID to `Wait.stop`.
+   * @example
+   * ```ts
+   * Timer.destroy('turn-' + self.getGUID());
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/timer/#destroy | Timer.destroy}
    */
   destroy(this: void, identifier: string): boolean;
 }
 
 /**
- * Timer is a static global class which provides methods for executing other functions after a delay and/or repeatedly. Each Timer is tracked by a unique "identifier" string.
+ * Schedule a function by name. Global and all object scripts share the same timer identifiers.
  *
- * @deprecated Use Wait.frames(...) instead.
- * @warning The "identifiers" are shared between Global and all Object scripts, so each Timer must have a unique name.
+ * @deprecated Use `Wait.time` or `Wait.frames` to schedule a callback directly.
+ * @see {@link https://api.tabletopsimulator.com/timer/ | Timer}
  */
 declare var Timer: TimerConstructor;
 
 /**
- * A Table containing the information used to start the Timer.
+ * Settings for a named timer.
+ * @see {@link https://api.tabletopsimulator.com/timer/#create | Timer.create}
  */
 type CreateTimer = {
-  /**
-   * Timer's name, used to destroy it. Must be unique within all other scripts.
-   */
+  /** Unique name across all scripts. Include the object's GUID to keep copies independent. */
   identifier: string;
 
-  /**
-   * Name of function to trigger when time is reached.
-   */
+  /** Global name of the callback in the owner's script. */
   function_name: string;
 
-  /**
-   * Where the function from function_name exists.
-   *
-   * Defaults to the calling Object.
-   */
+  /** Script that defines the callback. Defaults to the object that created the timer. */
   function_owner?: GObject | Global;
 
-  /**
-   * Table containing any data that will be passed to the function.
-   *
-   * Will not be used by default
-   */
+  /** Optional table passed to the callback as its argument. */
   parameters?: Record<string, any>;
 
-  /**
-   * Length of time in seconds before the function is triggered.
-   *
-   * Defaults to 0.
-   *
-   * 0 results in a delay of 1 frame before the triggered function activates.
-   */
+  /** Seconds before each call. The default of 0 waits one frame. */
   delay?: number;
 
-  /**
-   * Number of times the countdown repeats.
-   *
-   * Optional, defaults to 1.
-   *
-   * Use 0 for infinite repetitions.
-   */
+  /** Total calls. Defaults to 1. Set to 0 to repeat until cancelled. */
   repetitions?: number;
 };

@@ -1,116 +1,145 @@
 interface MusicPlayer {}
 
 /**
- * MusicPlayer is a static global class which allows you to control the in-game music playback i.e. the in-game "Music" menu.
+ * Playback controls and playlist settings for the in-game Music menu.
+ * @see {@link https://api.tabletopsimulator.com/musicplayer/ | MusicPlayer}
  */
 interface MusicPlayerConstructor {
-  /**
-   * If all players loaded the current audioclip. Read only.
-   */
+  /** True once everyone has loaded the track. Playback can start after 15 seconds even if false. */
   readonly loaded: boolean;
 
-  /**
-   * The current state of the music player. Read only.
-   */
-  readonly player_status: 'Stop' | 'Play' | 'Loading' | 'Ready';
+  /** Current playback state. Check this to tell whether music is playing. */
+  readonly player_status: 'Stop' | 'Play' | 'Pause' | 'Loading' | 'Ready';
 
   /**
-   * Current index of the playlist. -1 if no playlist audioclip is playing.
-   *
-   * @deprecated Use {@link playlist_index}.
+   * Position of the current track, or -1 when no playlist track is playing.
+   * @deprecated Use `MusicPlayer.playlist_index`.
    */
   playlistIndex: number;
 
-  /**
-   * Current index of the playlist. -1 if no playlist audioclip is playing.
-   */
+  /** Position of the current track, or -1 when no playlist track is playing. */
   playlist_index: number;
 
-  /**
-   * If the current audioclip should be repeated.
-   */
+  /** Set to true to repeat the current track. */
   repeat_track: boolean;
 
-  /**
-   * If the playlist should play shuffled.
-   */
+  /** Set to true to play tracks in random order. */
   shuffle: boolean;
 
   /**
-   * Gets the currently loaded audioclip.
+   * Read the title and URL of the current track.
    *
-   * @returns {AudioClip} The currently loaded audioclip.
+   * @example
+   * ```ts
+   * if (MusicPlayer.player_status === 'Play') {
+   *   print('Now playing ' + MusicPlayer.getCurrentAudioclip().title);
+   * }
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#getcurrentaudioclip | MusicPlayer.getCurrentAudioclip}
    */
   getCurrentAudioclip(this: void): AudioClip;
 
   /**
-   * Gets the current playlist.
+   * List tracks in playlist order. An empty playlist returns an empty array.
    *
-   * @returns {AudioClip[]} Playlist table, consisting of zero or more audioclip sub-tables.
+   * @example
+   * ```ts
+   * MusicPlayer.getPlaylist().forEach((track, i) => print(`${i + 1}. ${track.title}`));
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#getplaylist | MusicPlayer.getPlaylist}
    */
   getPlaylist(this: void): AudioClip[];
 
   /**
-   * Pauses currently playing audioclip. Returns true if the music player is paused, otherwise returns false.
+   * Pause the current track. Returns true even if it was already paused.
    *
-   * @returns {boolean} True if the music player is paused, otherwise returns false.
+   * @example
+   * ```ts
+   * if (MusicPlayer.player_status === 'Play') MusicPlayer.pause();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#pause | MusicPlayer.pause}
    */
   pause(this: void): boolean;
 
   /**
-   * Plays currently loaded audioclip. Returns true if the music player is playing, otherwise returns false.
+   * Start or resume the loaded track. Returns true if the track is playing.
    *
-   * @returns {boolean} True if the music player is playing, otherwise returns false.
+   * @example
+   * ```ts
+   * if (MusicPlayer.player_status === 'Pause') MusicPlayer.play();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#play | MusicPlayer.play}
    */
   play(this: void): boolean;
 
   /**
-   * Sets the audioclip to be loaded.
+   * Load one track by URL. This leaves `playlist_index` at -1 even if the same
+   * track appears in the playlist.
    *
-   * @param {AudioClip} parameters The audioclip to be loaded.
-   * @returns {boolean} True if the audioclip was set, false otherwise.
+   * @example
+   * ```ts
+   * MusicPlayer.setCurrentAudioclip({
+   *   url: 'https://example.com/audio/market.mp3',
+   *   title: 'Market',
+   * });
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#setcurrentaudioclip | MusicPlayer.setCurrentAudioclip}
    */
   setCurrentAudioclip(this: void, parameters: AudioClip): boolean;
 
   /**
-   * Sets the current playlist
+   * Replace the whole playlist. Pass an empty array to clear it.
    *
-   * @param {AudioClip[]} parameters Playlist table, consisting of zero or more audioclip sub-tables.
-   * @returns {boolean} True if the playlist was set, false otherwise.
+   * @example
+   * ```ts
+   * const tracks = MusicPlayer.getPlaylist();
+   * tracks.push({ url: 'https://example.com/audio/sunset.mp3', title: 'Sunset' });
+   * MusicPlayer.setPlaylist(tracks);
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#setplaylist | MusicPlayer.setPlaylist}
    */
   setPlaylist(this: void, parameters: AudioClip[]): boolean;
 
   /**
-   * Skips to the beginning of the audioclip or if the play time is less than 3 seconds to the previous audioclip in playlist if possible. Returns true if skip was successful, otherwise returns false.
+   * Restart the track. During the first three seconds, jump to the previous track if available.
+   * Returns true if the skip succeeded.
    *
-   * @returns {boolean} True if skip was successful, otherwise returns false.
+   * @example
+   * ```ts
+   * if (!MusicPlayer.skipBack()) print('Could not skip back.');
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#skipback | MusicPlayer.skipBack}
    */
   skipBack(this: void): boolean;
 
   /**
-   * Skips to the next audioclip in playlist if possible. Returns true if skip was successful, otherwise returns false.
+   * Advance to the next track, wrapping to the first after the last.
+   * Returns true if the skip succeeded.
    *
-   * @returns {boolean} True if skip was successful, otherwise returns false.
+   * @example
+   * ```ts
+   * MusicPlayer.shuffle = false;
+   * MusicPlayer.skipForward();
+   * ```
+   * @see {@link https://api.tabletopsimulator.com/musicplayer/#skipforward | MusicPlayer.skipForward}
    */
   skipForward(this: void): boolean;
 }
 
 /**
- * MusicPlayer is a static global class which allows you to control the in-game music playback i.e. the in-game "Music" menu.
+ * Control the table's music and edit the playlist in the Music menu.
+ * @see {@link https://api.tabletopsimulator.com/musicplayer/ | MusicPlayer}
  */
 declare var MusicPlayer: MusicPlayerConstructor;
 
 /**
- * Table describing each audioclip.
+ * One track in the Music menu.
+ * @see {@link https://api.tabletopsimulator.com/musicplayer/#setcurrentaudioclip | Audio clip fields}
  */
 type AudioClip = {
-  /**
-   * The URL of the current audioclip.
-   */
+  /** Direct URL of the audio file. */
   url: string;
 
-  /**
-   * The title of the current audioclip.
-   */
+  /** Name players see in the Music menu. */
   title: string;
 };
