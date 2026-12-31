@@ -1,6 +1,34 @@
 interface Wait {}
 
+type WaitResults<Id extends AnyNotNil, Value> = [Id] extends [string | number]
+  ? Partial<Record<Id, Value>>
+  : ReadonlyLuaMap<Id, Value>;
+
+/** Each ID contributes its first value to results. The callbacks receive the full argument list. */
+interface WaitCollection<Id extends AnyNotNil, Values extends unknown[]> {
+  readonly results: WaitResults<Id, Values[0]>;
+  add(this: this, id: Id, ...values: Values): void;
+  reset(this: this): void;
+}
+
 interface WaitConstructor {
+  readonly COLLECT_DUPLICATE: 1;
+  readonly COLLECT_UNKNOWN: 2;
+
+  /** Collect one response per ID. The on_add callback receives only the submitted values. */
+  collect<Id extends AnyNotNil, Values extends unknown[] = unknown[]>(
+    this: void,
+    expected_ids: readonly Id[],
+    on_finished: (this: void, results: WaitResults<Id, Values[0]>) => void,
+    on_add?: (this: void, ...values: Values) => void,
+    on_error?: (
+      this: void,
+      reason: WaitConstructor['COLLECT_DUPLICATE' | 'COLLECT_UNKNOWN'],
+      id: unknown,
+      ...values: Values
+    ) => void
+  ): WaitCollection<Id, Values>;
+
   /**
    * Schedules a function to be executed after the specified condition has been met.
    *
