@@ -47,7 +47,3 @@ interface RPGFigurine {
    */
   die(this: void): boolean;
 }
-
-interface RPGFigurineConstructor {}
-
-declare var RPGFigurine: RPGFigurineConstructor;

@@ -6,28 +6,35 @@
 /** @noSelfInFile */
 /* Global */
 
-/**
- * Function to run when menu item is selected.
- *
- * @callback addContextMenuItemCallback
- * @param {ColorLiteral} player_color - Player Color who selected the menu item.
- * @param {Vector} vector - Global position of the right-click context menu.
- */
+/** A menu entry is an action or a submenu with at least one child. */
+type ContextMenuEntry<Callback, Options = {}> = Options & {
+  label: string;
+  icon?: string;
+  keep_open?: boolean;
+} & (
+  | { callback: Callback; checked?: boolean; children?: never }
+  | {
+      callback?: never;
+      checked?: undefined;
+      children: [ContextMenuEntry<Callback, Options>, ...ContextMenuEntry<Callback, Options>[]];
+    }
+);
 
+type GlobalContextMenuCallback = (this: void, player_color: PlayerColor, position: Vector) => void;
+
+declare function addContextMenuItem(
+  entry: ContextMenuEntry<GlobalContextMenuCallback, { require_table?: boolean }>
+): boolean;
 /**
- * Adds a menu item to the Global right-click context menu. Global menu is shown when player right-clicks on empty space or table.
- *
- * @param {string} label Label for the menu item.
- * @param {addContextMenuItemCallback} toRunFunc Function to run when menu item is selected.
- * @param {boolean} [keep_open=false] Keep context menu open after menu item was selected.
- * @param {string} [require_table=false] Show added menu item when right-clicked on empty space or table.
- * @returns {boolean}
+ * Adds a global context menu action. Set require_table to hide it over empty space.
+ * The icon is a bundled Material Design Icons name.
  */
 declare function addContextMenuItem(
   label: string,
-  toRunFunc: (player_color: ColorLiteral, vector: Vector) => void,
+  toRunFunc: GlobalContextMenuCallback,
   keep_open?: boolean,
-  require_table?: boolean
+  require_table?: boolean,
+  icon?: string
 ): boolean;
 
 /**
@@ -37,6 +44,36 @@ declare function addContextMenuItem(
  * @see {@link addContextMenuItem}
  */
 declare function clearContextMenu(): boolean;
+
+/** TTS calls onPlayerHandChoice when a player confirms or cancels a selection. */
+type PlayerHandChoiceCallback = (
+  this: void,
+  player_color: PlayerColor,
+  label: string,
+  objects: GObject[],
+  was_confirmed: boolean
+) => void;
+
+/** Queue a selection and return the affected colors. Defaults to all seated players. */
+declare function chooseInHand(
+  label: string,
+  min_selection_count: number,
+  max_selection_count: number,
+  prompt: string,
+  player_colors?: PlayerColor[]
+): PlayerColor[];
+
+/** Like chooseInHand, with a Cancel button. */
+declare function chooseInHandOrCancel(
+  label: string,
+  min_selection_count: number,
+  max_selection_count: number,
+  prompt: string,
+  player_colors?: PlayerColor[]
+): PlayerColor[];
+
+declare function clearChooseInHand(player_colors: PlayerColor[]): PlayerColor[];
+declare function currentChooseInHand(player_color: PlayerColor): string;
 
 /**
  * Copy a list of Objects to the clipboard. Works with {@link paste}.
@@ -190,6 +227,15 @@ declare function startLuaCoroutine(function_owner: GObject  | Global, function_n
  */
 declare function stringColorToRGB(player_color: ColorLiteral): Color;
 
+/** A successful store can skip writing a new state when the game hasn't changed. */
+declare function storeRewindState(
+  and_then: (this: void, success: boolean, new_state_was_stored: boolean) => void,
+  block_further_stores: boolean
+): boolean;
+
+/** Resume automatic rewind saves after blocking them with storeRewindState. */
+declare function allowRewindStore(): boolean;
+
 /* Hotkey */
 
 /**
@@ -197,7 +243,7 @@ declare function stringColorToRGB(player_color: ColorLiteral): Color;
  *
  * @callback addHotkeyCallback
  * @param {ColorLiteral} playerColor -  Player {@link Color} of the player that pressed the hotkey.
- * @param {Vector} hoveredObject - The object that the Player's pointer was hovering over at the moment the key was pressed/released. nil if no object was under the Player's pointer at the time.
+ * @param {GObject} hoveredObject - Object under the pointer, or nil over empty space.
  * @param {Vector} pointerPosition - Word Position of the Player's pointer at the moment the key was pressed/released.
  * @param {boolean} isKeyUp - Whether this callback is being triggered in response to a hotkey being released.
  */
@@ -246,7 +292,7 @@ declare function showHotkeyConfig(): boolean;
  * @param {Color} message_tint  A Table containing the RGB color tint for the text.
  * @returns {boolean}
  */
-declare function broadcastToAll(message: string, message_tint?: ColorInput): boolean;
+declare function broadcastToAll(message: string, message_tint?: ColorInput | ColorLiteral): boolean;
 
 /**
  * Print an on-screen message to a specified Player and their in-game chat.
@@ -259,7 +305,7 @@ declare function broadcastToAll(message: string, message_tint?: ColorInput): boo
 declare function broadcastToColor(
   message: string,
   player_color: ColorLiteral,
-  message_tint?: ColorInput
+  message_tint?: ColorInput | ColorLiteral
 ): boolean;
 
 /**
@@ -299,13 +345,17 @@ declare function logString(
  * @param {string} postfix Text to place after this type of log entry.
  * @returns {boolean}
  */
-declare function logStyle(tag: string, tint: ColorInput, prefix?: string, postfix?: string): boolean;
+declare function logStyle(
+  tag: string,
+  tint: ColorInput | ColorLiteral,
+  prefix?: string,
+  postfix?: string
+): boolean;
 
 /**
  * Print a string into chat that only the host is able to see. Used for debugging scripts.
  *
  * @param message Text to print into the chat log.
- * @returns {boolean}
  */
 declare function print(message: string): undefined;
 
@@ -315,8 +365,12 @@ declare function print(message: string): undefined;
  * @param {string} message Message to place into players' in-game chats.
  * @param {Color} message_tint RGB values for the text's color tint.
  */
-declare function printToAll(message: string, message_tint?: ColorInput): boolean;
-declare function printToColor(message: string, player_color: ColorLiteral, message_tint?: ColorInput): boolean;
+declare function printToAll(message: string, message_tint?: ColorInput | ColorLiteral): boolean;
+declare function printToColor(
+  message: string,
+  player_color: ColorLiteral,
+  message_tint?: ColorInput | ColorLiteral
+): boolean;
 declare function sendExternalMessage(data: any): boolean;
 
 /**
@@ -440,6 +494,9 @@ type SpawnObjectJSONParameters = {
 */
 type GObjectData = {
   GUID?: string,
+  HierarchyId?: string,
+  Enabled?: boolean,
+  HiddenSilhouette?: boolean,
   Name: BuiltInObjectType | CustomObjectType | string,
   Transform: {
     posX: number,

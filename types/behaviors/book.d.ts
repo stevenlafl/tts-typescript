@@ -43,7 +43,3 @@ interface Book {
    */
   setPage(this: void, page: number, offsetPageNumbering?: boolean): boolean;
 }
-
-interface BookConstructor {}
-
-declare var Book: BookConstructor;

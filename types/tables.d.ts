@@ -7,7 +7,7 @@ interface TablesConstructor {
    *
    * @returns {string} The image URL of the current Custom Table, or nil if the current table is not a Custom Table.
    */
-  getCustomURL(this: void): string;
+  getCustomURL(this: void): string | undefined;
 
   /**
    * Returns the current Table's name i.e. equivalent to getTableObject().name.

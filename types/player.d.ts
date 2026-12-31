@@ -130,7 +130,7 @@ interface Player {
    *
    * @returns {GObject} The Object the Player's pointer is hovering over.
    */
-  getHoverObject(this: void): GObject;
+  getHoverObject(this: void): GObject | undefined;
 
   /**
    * Player's pointer coordinates.
@@ -272,6 +272,15 @@ interface Player {
    */
   showInputDialog(
     this: void,
+    callback: (this: void, text: string, player_color: PlayerColor) => void
+  ): boolean;
+  showInputDialog(
+    this: void,
+    description: string,
+    callback: (this: void, text: string, player_color: PlayerColor) => void
+  ): boolean;
+  showInputDialog(
+    this: void,
     description: string,
     default_text: string,
     callback: (this: void, text: string, player_color: PlayerColor) => void
@@ -285,6 +294,15 @@ interface Player {
    * @param {function} callback Callback to execute if they click OK. Will be called as {@link callback}(text, player_color)
    * @returns {boolean} True if the memo input dialog was displayed, false otherwise.
    */
+  showMemoDialog(
+    this: void,
+    callback: (this: void, text: string, player_color: PlayerColor) => void
+  ): boolean;
+  showMemoDialog(
+    this: void,
+    description: string,
+    callback: (this: void, text: string, player_color: PlayerColor) => void
+  ): boolean;
   showMemoDialog(
     this: void,
     description: string,
@@ -305,6 +323,17 @@ interface Player {
     this: void,
     description: string,
     options: string[],
+    callback: (
+      this: void,
+      selected_text: string,
+      selected_index: number,
+      player_color: PlayerColor
+    ) => void
+  ): boolean;
+  showOptionsDialog(
+    this: void,
+    description: string,
+    options: string[],
     default_value: string | number,
     callback: (
       this: void,
@@ -317,14 +346,22 @@ interface Player {
   /**
    * Shows the color picker dialog to the player with optional default_color, and executes callback if they click OK.
    *
-   * @param {Color} default_color Optional default color.
+   * @param current_color The initial selection.
    * @param {function} callback Callback to execute if they click Apply. Will be called as {@link callback}(color, player_color)
    * @returns {boolean} True if the color picker dialog was displayed, false otherwise.
    */
   showColorDialog(
     this: void,
-    default_color: ColorInput,
     callback: (this: void, color: Color, player_color: PlayerColor) => void
+  ): boolean;
+  showColorDialog(
+    this: void,
+    current_color: ColorInput | ColorLiteral,
+    callback: (this: void, color: Color, player_color: PlayerColor) => void,
+    options?: {
+      default_color?: ColorInput | ColorLiteral;
+      on_preview?: (this: void, color: Color, player_color: PlayerColor) => void;
+    }
   ): boolean;
 }
 
@@ -359,9 +396,8 @@ interface PlayerConstructor {
 
   /**
    * The onPlayerAction event allows you to handle player actions. A list of player actions is available as Player.Action.
-   * The type is any beause it doesn't represent a list or value, instead 'LuaGlobalPlayer+LuaAction' which there is no type for
    */
-  Action: any;
+  readonly Action: { readonly [K in keyof typeof PlayerAction]: (typeof PlayerAction)[K] };
 
   /** How a seated player is playing Tabletop Simulator. */
   readonly Medium: {
@@ -391,6 +427,8 @@ declare const enum PlayerAction {
   RotateOver = 12,
   Select = 13,
   Under = 14,
+  RevealHand = 15,
+  ConcealHand = 16,
 }
 
 /**

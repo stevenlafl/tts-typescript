@@ -37,7 +37,3 @@ interface Material {
    */
   set(this: void, name?: string, value?: any): boolean;
 }
-
-interface MaterialConstructor {}
-
-declare var Material: MaterialConstructor;

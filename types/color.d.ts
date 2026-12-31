@@ -53,15 +53,14 @@ interface Color extends ColorInput {
  setAt(k: ColorLetterKeys | ColorNumberKeys, value: number): this;
 
  /**
-  * Sets r, b, g, a components to given values and returns self.
+  * Changes the color in place.
   * 
    * @param {number} r Red component.
    * @param {number} g Green component.
    * @param {number} b Blue component.
    * @param {number} a Alpha component.
-  * @returns {this} self
   */
- set(r: number, g: number, b: number, a?: number): this;
+ set(r: number, g: number, b: number, a?: number): void;
 
  /**
   * Returns r, g, b, a components as four separate values.
@@ -121,7 +120,7 @@ interface Color extends ColorInput {
 
 // Because capitalization is ignored, and custom colors can be added, a lot more indexers can be used
 type ColorConstructor = {
-  [index in ColorLiteralIgnoreCase]: Color;
+  [index in PlayerColor | Uppercase<PlayerColor> | Lowercase<PlayerColor>]: Color;
 } & {
   [index: string]: Color | undefined;
 } & {
@@ -168,7 +167,18 @@ type ColorConstructor = {
    * @param {string} colorStr The color string.
    * @returns {Color} The color.
    */
-  fromString(this: void, colorStr: ColorLiteralIgnoreCase): Color;
+  fromString(this: void, colorStr: PlayerColor | Uppercase<PlayerColor> | Lowercase<PlayerColor>): Color;
+  fromString(this: void, colorStr: string): Color | undefined;
+  fromHex(this: void, hexStr: string): Color;
+
+  setAt(this: void, color: Color, key: ColorLetterKeys | ColorNumberKeys, value: number): Color;
+  set(this: void, color: Color, r: number, g: number, b: number, a?: number): void;
+  get(this: void, color: Color): LuaMultiReturn<Required<ColorTuple>>;
+  copy(this: void, color: Color): Color;
+  toHex(this: void, color: Color, includeAlpha?: boolean): string;
+  toString(this: void, color: Color, tolerance?: number): string | undefined;
+  equals(this: void, color: Color, other: Color, tolerance?: number): boolean;
+  lerp(this: void, color: Color, other: Color, fraction: number): Color;
 
   /**
    * Return a string description of a color with an optional `prefix`.
@@ -191,9 +201,8 @@ type ColorConstructor = {
    * 
    * @param {string} name The name of the color.
    * @param {Color} yourColor The color to add.
-   * @returns {Color} The color. 
    */
-  Add(this: void, name: string, yourColor: ColorInput): Color;
+  Add(this: void, name: string, yourColor: ColorInput): void;
 };
 
 /**

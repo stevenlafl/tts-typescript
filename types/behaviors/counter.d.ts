@@ -38,7 +38,3 @@ interface Counter {
    */
   setValue(this: void, value: number): boolean;
 }
-
-interface CounterConstructor {}
-
-declare var Counter: CounterConstructor;

@@ -20,7 +20,7 @@ interface WebRequest {
    *
    * If the server responds with a HTTP status code that represents a HTTP error (4xx/5xx), this is not considered a request error.
    */
-  error: string;
+  error: string | undefined;
 
   /**
    * If the request failed due to an error.
@@ -40,7 +40,7 @@ interface WebRequest {
   /**
    * Response body.
    */
-  text: string;
+  text: string | undefined;
 
   /**
    * Upload percentage, represented as a number from 0-1.
@@ -57,9 +57,8 @@ interface WebRequest {
    *
    * You may call this method to try abort a request and dispose of it early.
    *
-   * @returns {boolean} True if the request was aborted and disposed of, false otherwise.
    */
-  dispose(this: void): boolean;
+  dispose(this: void): void;
 
   /**
    * Returns the value of the specified response header, or nil if no such header exists.
