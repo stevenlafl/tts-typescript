@@ -1332,15 +1332,15 @@ interface GObject extends GlobalConstructor {
   clone(this: void, parameters: CloneParameters): this;
 
   /**
-   * Cuts (splits) a deck at the given card count. In other words, it counts down from the top of the deck and makes a new deck of that size and puts the remaining cards in the other pile.
-   *
-   * After the cut, the resulting decks much each have at least 2 cards. This means the parameter used must be between 2 and totalNumberOfCards - 2.
-   *
-   * @important New decks take a frame to be created. This means trying to act on them immediately will not work. Use a coroutine or timer to add a delay.
-   * @param {number} [count] How many cards down to cut the deck. If no value is provided the deck is cut in half.
-   * @returns {GObject[]} The cut.
+   * Cuts the deck in half and reports whether the cut succeeded.
    */
-  cut(this: void, count?: number): GObject[];
+  cut(this: void): boolean;
+  /**
+   * Cuts count cards off the top and returns one table with the lower and upper piles.
+   * Returns nil if either pile would have fewer than two cards.
+   * Wait one frame before using the new decks.
+   */
+  cut(this: void, count: number): [lower: GObject, upper: GObject] | undefined;
 
   /**
    * Deals Objects.Will deal from decks/bags/stacks as well as individual items. If dealing an individual item to a hand zone, it is a good idea to make sure that its Member Variable for use_hands is true.
@@ -2198,6 +2198,12 @@ type CustomToken = {
    * The path/URL for the custom token image.
    */
   image: string;
+
+  /** Optional back image. The front image still determines the shape and collider. */
+  image_secondary?: string;
+
+  /** Alias for image_secondary. */
+  image_bottom?: string;
 
   /**
    * How thick the token is.
