@@ -55,3 +55,52 @@ test('inspect the same table and compare confirmed methods in both directions', 
 test('stop before executing Lua when the table is unavailable', () => {
   assert.throws(() => inspect({}, {}, () => ({ ready: false })), /Open a table/);
 });
+
+test('start single-player from the main menu and pin the ready table', () => {
+  const calls = [
+    [['status'], { phase: 'main_menu' }],
+    [['session', 'start', '--mode', 'singleplayer'], {}],
+    [['wait', 'ready', '--seconds', '25'], { tableId: 'new' }],
+    [['status'], { ready: true, tableId: 'new' }],
+    [['--expect-table', 'new', 'lua', 'run', '--stdin'], { value: '{"methods":{}}' }],
+  ];
+  inspect({}, {}, (args) => {
+    const [expected, result] = calls.shift();
+    assert.deepEqual(args, expected);
+    return result;
+  });
+  assert.equal(calls.length, 0);
+});
+
+test('abort if a different table becomes active during loading', () => {
+  const replies = [{ loading: true }, { tableId: 'first' }, { ready: true, tableId: 'second' }];
+  assert.throws(() => inspect({}, {}, () => replies.shift()), /changed tables/);
+});
+
+test('an occupied table cannot produce a passing snapshot', () => {
+  const replies = [{ ready: true, tableId: 'host' }, { value: '{"error":"Table occupied"}' }];
+  assert.throws(() => inspect({}, {}, () => replies.shift()), /Table occupied/);
+});
+
+test('compare object methods separately from the global API and script callbacks', () => {
+  const api = declarations();
+  assert.ok(api.methods.GObject.includes('getPosition'));
+  assert.ok(api.methods.Counter.includes('increment'));
+  assert.deepEqual(api.methods.Browser, []);
+  const groups = { RPGFigurine: 'behavior/rpgfigurine' };
+  const names = candidateMethods(groups, api, () => ({
+    text: 'onAttack() | event\nattack() | bool',
+  }));
+  assert.ok(!names.RPGFigurine.includes('onAttack'));
+  const methods = { ...api.methods, Counter: [...api.methods.Counter, 'newMethod'] };
+  assert.deepEqual(differences(api, { ...api, methods }), [
+    'Missing declaration: Counter.newMethod',
+  ]);
+  assert.throws(
+    () => differences(api, { ...api, behaviors: undefined }),
+    /Missing object behaviors/
+  );
+  const old = { ...api, methods: { manager: api.methods.manager } };
+  const expected = { ...old, methods: { ...old.methods, Counter: api.methods.Counter } };
+  assert.deepEqual(differences(expected, { ...old, behaviors: undefined }), []);
+});

@@ -1,4 +1,4 @@
--- Only inspect method values. Calling a candidate could change the table.
+-- Discover methods independently of the calls in the object tests.
 local receivers = {
   manager = Player, player = Player.White, visualUI = VisualUI,
   Backgrounds = Backgrounds, Hands = Hands, JSON = JSON, Lighting = Lighting,
@@ -11,13 +11,24 @@ local function lookup(receiver, name)
 end
 
 local methods = {}
-for group, names in pairs(candidates) do
+local function record(group, receiver, nameOfObject)
   local found = {}
-  for _, name in ipairs(names) do
-    local member = lookup(receivers[group], name)
+  for _, name in ipairs(probe.methods[group]) do
+    local member = lookup(receiver, name)
     if type(member) == 'function' then table.insert(found, name) end
   end
+  if methods[group] and table.concat(methods[group], ',') ~= table.concat(found, ',') then
+    error('Different ' .. group .. ' methods on ' .. nameOfObject)
+  end
   methods[group] = found
+end
+for group, receiver in pairs(receivers) do record(group, receiver) end
+
+local objects, behaviors
+if sample then
+  local ok, result, groups = pcall(sample, record, probe.behaviors)
+  if not ok then return JSON.encode({error = tostring(result)}) end
+  objects, behaviors = result, groups
 end
 
 local colors, seats, addressable, devices = Player.getColors(), {}, {}, {}
@@ -31,5 +42,5 @@ for key, value in pairs(Player.Medium) do devices[key] = value end
 
 return JSON.encode({
   colors = colors, seats = seats, addressable = addressable, devices = devices,
-  methods = methods,
+  methods = methods, objects = objects, behaviors = behaviors,
 })

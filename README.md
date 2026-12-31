@@ -145,12 +145,17 @@ So I can simply use `npm run compile`
 
 ### Check the declarations against a running game
 
-In a checkout with Node 18 or newer, run `npm ci` and open a table you host
-in TTS 2.0. Then run the checker.
+Run `npm ci` in a checkout with Node 18 or newer. Start TTS 2.0 with AI
+Assistant Access enabled and leave it at the main menu. Run the checker.
 
 ```sh
 node scripts/check-api.cjs
 ```
+
+The checker starts a single-player session or uses an empty table you already
+host. It allows the default hand zones and empty Global callbacks. If the
+table contains other pieces or a custom Global script, it stops before
+spawning anything.
 
 The script uses the TTS CLI in `~/.tts/`. Set `TTS_CLI` to the executable path if
 you installed it elsewhere. It prints the observed API as JSON. Differences go
@@ -166,17 +171,19 @@ node scripts/check-api.cjs --check /tmp/tts-api.json
 
 The game exposes player colors and device codes directly. For methods, the
 script combines names from the installed API reference and the declarations,
-then checks which ones resolve to functions in Lua. It reads the player
-manager, a player instance, Visual UI and the other globals listed in
-`scripts/check-api.cjs`. It doesn't invoke the candidate methods or collect
-player names, IDs or game content.
+then checks which ones resolve to functions in Lua. It spawns one sample
+at a time, records the behaviors it exposes and removes it. For example,
+both a deck and a bag expose `Container`. Custom PDFs and AssetBundles
+expose their methods before loading any files.
 
-This catches missing names in either direction. It can't find undocumented
-methods absent from both sources or verify parameter and return types.
-Capture a fresh report after adding a name missing from the installed docs.
+The checker also tries a few calls. It increments a counter from 41 to 42,
+reads back 3D text, checks contact and trigger registration, and verifies
+the arguments passed to `Wait.collect`'s `on_add` callback. These cases
+cover specific inputs. Method discovery alone can't verify signatures or
+find names absent from both sources.
 
 For an offline test harness, `--types` prints the expected API and `--lua`
-prints the probe using only the names in the declarations. Run the tests with
+prints the globals-only probe using the declared names. Run the tests with
 `node --test scripts/check-api.test.cjs`.
 
 ### Contributing (TODO)

@@ -24,6 +24,27 @@ const pages = {
   WebRequest: 'webrequest/manager',
 };
 
+const behaviors = [
+  'AssetBundle',
+  'Book',
+  'Browser',
+  'Clock',
+  'Container',
+  'Counter',
+  'Effects',
+  'LayoutZone',
+  'RPGFigurine',
+  'TextTool',
+];
+const objectPages = {
+  GObject: 'object',
+  ...Object.fromEntries(behaviors.map((name) => [name, 'behavior/' + name.toLowerCase()])),
+};
+
+function isCallback(group, name) {
+  return group === 'RPGFigurine' && ['onAttack', 'onHit'].includes(name);
+}
+
 function declarations() {
   const options = { types: [], lib: ['lib.es2022.d.ts'], strict: true, noEmit: true };
   const program = ts.createProgram([join(__dirname, '../index.d.ts')], options);
@@ -48,10 +69,14 @@ function declarations() {
 
   const manager = named('Player');
   const player = named('Player', ts.SymbolFlags.Type);
-  const owners = { manager, player, visualUI: named('VisualUI') };
+  const object = named('GObject', ts.SymbolFlags.Type);
+  const owners = { manager, player, visualUI: named('VisualUI'), GObject: object };
   const methods = {};
-  for (const key of Object.keys(pages)) {
-    const receiver = owners[key] ?? named(key);
+  for (const key of Object.keys({ ...pages, ...objectPages })) {
+    const member = object.getProperty(key);
+    const receiver = behaviors.includes(key)
+      ? member && checker.getNonNullableType(checker.getTypeOfSymbol(member))
+      : owners[key] ?? named(key);
     methods[key] = (receiver?.getProperties() ?? [])
       // TTS augments JSON. Ignore parse and stringify from TypeScript's standard library.
       .filter((m) =>
@@ -59,6 +84,7 @@ function declarations() {
       )
       .filter((m) => checker.getTypeOfSymbol(m).getCallSignatures().length > 0)
       .map((m) => m.name)
+      .filter((name) => !isCallback(key, name))
       .sort();
   }
   const addressable = manager
@@ -82,17 +108,24 @@ function declarations() {
   const all = colors('PlayerColor') ?? colors('ColorLiteral').filter((name) => name !== 'Nobody');
   const seats =
     colors('PlayerSeatColor') ?? all.filter((name) => !['Grey', 'Black'].includes(name));
-  return { seats, colors: all, addressable, devices, methods };
+  return {
+    seats,
+    colors: all,
+    addressable,
+    devices,
+    methods,
+    behaviors: behaviors.filter((key) => object.getProperty(key)),
+  };
 }
 
 function tts(args, input) {
   const cli =
     process.env.TTS_CLI ||
     join(homedir(), '.tts', process.platform === 'win32' ? 'tts.exe' : 'tts');
-  const output = execFileSync(cli, ['--json', ...args], {
+  const output = execFileSync(cli, ['--json', '--timeout', '30', ...args], {
     input,
     encoding: 'utf8',
-    timeout: 15000,
+    timeout: 35000,
   });
   const reply = JSON.parse(output);
   if (reply.state !== 'succeeded') throw Error(reply.error?.message ?? reply.state);
@@ -113,27 +146,52 @@ function documentedMethods(page, run) {
   return [...text.matchAll(/^([A-Za-z_]\w*)\(.*\).*\|/gm)].map((match) => match[1]);
 }
 
-function script(methods) {
-  const source = readFileSync(join(__dirname, 'inspect-api.lua'), 'utf8');
-  return `local candidates = JSON.decode(${JSON.stringify(JSON.stringify(methods))})\n${source}`;
+function script(methods, objects = false) {
+  function lua(file) {
+    return readFileSync(join(__dirname, file), 'utf8');
+  }
+  const input = JSON.stringify({ methods, behaviors: objects ? behaviors : [] });
+  return [
+    `local probe = JSON.decode(${JSON.stringify(input)})`,
+    'local sample',
+    objects ? lua('inspect-objects.lua') : '',
+    lua('inspect-api.lua'),
+  ].join('\n');
 }
 
 function candidateMethods(groups, api, run) {
   const candidates = {};
   for (const [group, page] of Object.entries(groups)) {
-    candidates[group] = [
-      ...new Set([...api.methods[group], ...documentedMethods(page, run)]),
-    ].sort();
+    candidates[group] = [...new Set([...api.methods[group], ...documentedMethods(page, run)])]
+      .filter((name) => !isCallback(group, name))
+      .sort();
   }
   return candidates;
 }
 
+function testTable(run) {
+  let status = run(['status']);
+  const start = status.phase === 'main_menu';
+  if (start) run(['session', 'start', '--mode', 'singleplayer']);
+  if (start || status.loading) {
+    const ready = run(['wait', 'ready', '--seconds', '25']);
+    status = run(['status']);
+    if (!ready.tableId || ready.tableId !== status.tableId) {
+      throw Error('TTS changed tables while loading.');
+    }
+  }
+  if (!status.ready || !status.tableId)
+    throw Error('Open a table in TTS or start from the main menu.');
+  return status.tableId;
+}
+
 function inspect(groups, api, run = tts) {
-  const { tableId, ready } = run(['status']);
-  if (!ready || !tableId) throw Error('Open a table in TTS first.');
+  const tableId = testTable(run);
   const candidates = candidateMethods(groups, api, run);
   const args = ['--expect-table', tableId, 'lua', 'run', '--stdin'];
-  const actual = JSON.parse(run(args, script(candidates)).value);
+  const actual = JSON.parse(run(args, script(candidates, !!groups.GObject)).value);
+  if (actual.error) throw Error(actual.error);
+  if (groups.GObject && !actual.behaviors) throw Error('Object inspection did not run.');
   // TTS may encode a group with no methods as {}.
   for (const [key, names] of Object.entries(actual.methods)) {
     if (!Array.isArray(names) && Object.keys(names).length === 0) actual.methods[key] = [];
@@ -150,7 +208,13 @@ function differences(expected, observed) {
       if (!live.includes(key)) changes.push(`Missing at runtime: ${name}.${key}`);
   }
   for (const key of ['seats', 'colors', 'addressable']) compare(key, expected[key], observed[key]);
+  if (observed.behaviors) compare('GObject', expected.behaviors, observed.behaviors);
+  else if (observed.objects || observed.methods.GObject)
+    throw Error('Missing object behaviors in snapshot.');
   for (const [group, names] of Object.entries(expected.methods)) {
+    // Older reports only covered globals.
+    if (!observed.behaviors && Object.hasOwn(objectPages, group)) continue;
+    if (!Array.isArray(observed.methods[group])) throw Error(`Incomplete snapshot for ${group}.`);
     compare(group, names, observed.methods[group]);
   }
   const codes = (devices) => Object.entries(devices).map(([name, value]) => `${name}=${value}`);
@@ -172,9 +236,16 @@ function main(args) {
   const api = declarations();
   const print = (value) => console.log(JSON.stringify(value, null, 2));
   if (mode === '--types') return print(api);
-  if (mode === '--lua') return process.stdout.write(script(api.methods));
-  const live = file ? JSON.parse(readFileSync(file, 'utf8')) : inspect(pages, api);
+  if (mode === '--lua') {
+    const globals = Object.fromEntries(Object.keys(pages).map((key) => [key, api.methods[key]]));
+    return process.stdout.write(script(globals));
+  }
+  const live = file
+    ? JSON.parse(readFileSync(file, 'utf8'))
+    : inspect({ ...pages, ...objectPages }, api);
   if (mode !== '--check') print(live);
+  else if (!live.behaviors)
+    console.error('This older snapshot only covers globals. Extract a new one to check objects.');
   if (mode === '--extract') return;
   const changes = differences(api, live);
   if (changes.length) {
@@ -183,5 +254,12 @@ function main(args) {
   }
 }
 
-if (require.main === module) main(process.argv.slice(2));
+if (require.main === module) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}
 module.exports = { candidateMethods, declarations, differences, documentedMethods, inspect };
