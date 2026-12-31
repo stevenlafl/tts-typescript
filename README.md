@@ -143,6 +143,42 @@ I use this to copy it in automatically (package.json):
 
 So I can simply use `npm run compile`
 
+### Check the declarations against a running game
+
+In a checkout with Node 18 or newer, run `npm ci` and open a table you host
+in TTS 2.0. Then run the checker.
+
+```sh
+node scripts/check-api.cjs
+```
+
+The script uses the TTS CLI in `~/.tts/`. Set `TTS_CLI` to the executable path if
+you installed it elsewhere. It prints the observed API as JSON. Differences go
+to stderr and give the command a nonzero exit code.
+
+To check several revisions against the same game, capture the report once.
+Only the first command needs TTS.
+
+```sh
+node scripts/check-api.cjs --extract > /tmp/tts-api.json
+node scripts/check-api.cjs --check /tmp/tts-api.json
+```
+
+The game exposes player colors and device codes directly. For methods, the
+script combines names from the installed API reference and the declarations,
+then checks which ones resolve to functions in Lua. It reads the player
+manager, a player instance, Visual UI and the other globals listed in
+`scripts/check-api.cjs`. It doesn't invoke the candidate methods or collect
+player names, IDs or game content.
+
+This catches missing names in either direction. It can't find undocumented
+methods absent from both sources or verify parameter and return types.
+Capture a fresh report after adding a name missing from the installed docs.
+
+For an offline test harness, `--types` prints the expected API and `--lua`
+prints the probe using only the names in the declarations. Run the tests with
+`node --test scripts/check-api.test.cjs`.
+
 ### Contributing (TODO)
 
 - Finish tests

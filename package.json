@@ -6,7 +6,7 @@
   "scripts": {
     "convert": "tsx watch ./src/index.ts",
     "compile": "tstl",
-    "test": "tsc -p .",
+    "test": "tsc -p . && node --test scripts/check-api.test.cjs",
     "lint": "prettier --check .",
     "lint:fix": "prettier --write .",
     "preversion": "npm run build && npm test",
