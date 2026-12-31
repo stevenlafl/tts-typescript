@@ -613,6 +613,9 @@ interface GObject extends GlobalConstructor {
    */
   Counter?: Counter;
 
+  /** Named effects on Custom Objects and AssetBundles. */
+  Effects?: Effects;
+
   /**
    * Layout zones.
    */
@@ -626,7 +629,7 @@ interface GObject extends GlobalConstructor {
   /**
    * 3D Text objects e.g. text created with the in-game Text tool.
    */
-  TextTool: TextTool;
+  TextTool?: TextTool;
 
   /* Transform Functions */
 
@@ -1027,6 +1030,9 @@ interface GObject extends GlobalConstructor {
    */
   getAttachments(): ObjectData[];
 
+  /** Gameplay settings, or nil for cards, decks and other unsupported objects. */
+  getBehavior(this: void): ObjectBehavior | undefined;
+
   /**
    * Color tint.
    *
@@ -1183,6 +1189,9 @@ interface GObject extends GlobalConstructor {
   isDestroyed(this: void): boolean;
 
   /* Set Functions */
+
+  /** Change the supplied settings. Unsupported objects and invalid changes return false. */
+  setBehavior(this: void, parameters: SetBehaviorParameters): boolean;
 
   /**
    * Sets the Color tint.
@@ -1459,6 +1468,12 @@ interface GObject extends GlobalConstructor {
    */
   registerCollisions(this: void, stay?: boolean): boolean;
 
+  /** Forward contact enter and exit events for this object to Global. */
+  registerContacts(this: void): boolean;
+
+  /** Forward trigger enter and exit events for this object's trigger volumes to Global. */
+  registerTriggers(this: void): boolean;
+
   /**
    * Returns Object reference of itself after it respawns itself. This function causes the Object to be deleted and respawned instantly to refresh it, so its old Object reference will no longer be valid.
    *
@@ -1558,6 +1573,12 @@ interface GObject extends GlobalConstructor {
    */
   unregisterCollisions(this: void): boolean;
 
+  /** Stop forwarding contact events. Returns true if a registration was removed. */
+  unregisterContacts(this: void): boolean;
+
+  /** Stop forwarding trigger events. Returns true if a registration was removed. */
+  unregisterTriggers(this: void): boolean;
+
   /* Component Functions */
 
   /**
@@ -1606,6 +1627,12 @@ interface GObject extends GlobalConstructor {
    * @returns {Component[] | undefined} The components in children. or undefined if the name cannot be found.
    */
   getComponentsInChildren(this: void, name?: string): Component[] | undefined;
+
+  /** Materials on this object. */
+  getMaterials(this: void): Material[];
+
+  /** Materials on this object and its children, in depth-first order. */
+  getMaterialsInChildren(this: void): Material[];
 
   /* Hide Functions */
 
@@ -1665,6 +1692,22 @@ interface GObjectConstructor {
  */
 declare var GObject: GObjectConstructor;
 declare var self: GObject;
+
+type ObjectBehavior = {
+  interaction: 'Generic' | 'Figurine' | 'Dice' | 'Coin' | 'Board';
+  container: 'None' | 'Bag' | 'InfiniteBag';
+  stackable: boolean;
+  impact_material: 'Default' | 'None' | 'Plastic' | 'Wood' | 'Metal' | 'Cardboard' | 'Glass' | 'Felt';
+};
+
+/** Offer the same spelling choices as ColorLiteralIgnoreCase. */
+type BehaviorSpelling<Name extends string> = Name | Lowercase<Name> | Uppercase<Name>;
+
+type SetBehaviorParameters = {
+  [Key in keyof ObjectBehavior]?: ObjectBehavior[Key] extends string
+    ? BehaviorSpelling<ObjectBehavior[Key]>
+    : ObjectBehavior[Key];
+};
 
 type Bounds = {
   /**
