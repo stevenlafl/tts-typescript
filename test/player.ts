@@ -4,6 +4,9 @@ function seatTest(this: void) {
     const player: Player = Player[seat];
   }
   const gm: Player = Player.Black;
+  for (const color of getSeatedPlayers()) {
+    const seated: Player = Player[color];
+  }
   for (const color of Player.getColors()) {
     const viewers: Player[] = color === 'Grey' ? Player.getSpectators() : [Player[color]];
   }

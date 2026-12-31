@@ -110,9 +110,9 @@ declare function getObjectsWithAllTags(tags: string[]): GObject[];
 /**
  * Returns a list of all seated players.
  *
- * @returns {ColorLiteral[]} List of all seated player colors.
+ * @returns Colors that can be used to index Player directly.
  */
-declare function getSeatedPlayers(): ColorLiteral[];
+declare function getSeatedPlayers(): (PlayerSeatColor | 'Black')[];
 
 /**
  * Groups objects together, like how the `G` key does for players. It returns a table of object references to any decks/stacks formed.
