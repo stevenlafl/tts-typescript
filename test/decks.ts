@@ -1,4 +1,5 @@
-function cutTest(this: void, deck: GObject) {
+function cutTest(this: void, deck: GObject, count?: number) {
+  const result: boolean | [GObject, GObject] | undefined = deck.cut(count);
   const success: boolean = deck.cut();
   const piles = deck.cut(3);
   if (piles) {

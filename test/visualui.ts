@@ -14,6 +14,7 @@ function visualUIDocumentTest(this: void) {
   const width: number | undefined = placement.width;
   self.VisualUI.setDocument(json, { space: 'object', position: [0, 1, 0], units_per_pixel: 0.005 });
   self.VisualUI.edit([
+    { op: 'placement', name: 'width', value: 500 },
     { op: 'style', id: 'points', name: 'transition', value: 0.2 },
     { op: 'restore', target: 'property', id: 'points', name: 'text' },
   ]);
@@ -41,4 +42,8 @@ function visualUIEventTest(this: void, player: Player, event: VisualUIEvent) {
   VisualUI.setXml('<Panel />');
   // @ts-expect-error Restore takes no value.
   VisualUI.edit([{ op: 'restore', target: 'appearance', value: {} }]);
+  // @ts-expect-error Restoring a property requires a control and property name.
+  VisualUI.edit([{ op: 'restore', target: 'property' }]);
+  // @ts-expect-error The width must be a number.
+  VisualUI.edit([{ op: 'placement', name: 'width', value: 'top-left' }]);
 }

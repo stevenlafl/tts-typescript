@@ -43,6 +43,7 @@ function readOnlyMediumTest(this: void, player: Player) {
 }
 
 function handStashTest(this: void, player: Player) {
+  const stashed: boolean = player.getHandObjects()[0].moveToHandStash();
   const hasStash: boolean = player.hasHandStash();
   const moved: boolean = player.setHandStashLocation({ x: 0, y: 0, z: 1 }, 2);
   const drawn: boolean = player.drawHandStash();

@@ -1334,13 +1334,14 @@ interface GObject extends GlobalConstructor {
   /**
    * Cuts the deck in half and reports whether the cut succeeded.
    */
-  cut(this: void): boolean;
+  cut(this: void, count?: undefined): boolean;
   /**
    * Cuts count cards off the top and returns one table with the lower and upper piles.
    * Returns nil if either pile would have fewer than two cards.
    * Wait one frame before using the new decks.
    */
   cut(this: void, count: number): [lower: GObject, upper: GObject] | undefined;
+  cut(this: void, count: number | undefined): boolean | [lower: GObject, upper: GObject] | undefined;
 
   /**
    * Deals Objects.Will deal from decks/bags/stacks as well as individual items. If dealing an individual item to a hand zone, it is a good idea to make sure that its Member Variable for use_hands is true.
@@ -1438,6 +1439,9 @@ interface GObject extends GlobalConstructor {
    * @returns {GObject} The container is returned as the Object reference. Either this is the container/deck/stack the other Object was placed into, or the deck/stack that was formed by the putObject action.
    */
   putObject(this: void, put_object: GObject): GObject;
+
+  /** Moves a card from the player's hand into their stash. */
+  moveToHandStash(this: void): boolean;
 
   /**
    * Shuffles deck/bag, rolls dice/coin, lifts other objects into the air. Same as pressing R by default. If the optional parameter color is used, this function will trigger onObjectRandomized(), passing that player color.

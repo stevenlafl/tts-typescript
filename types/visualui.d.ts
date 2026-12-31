@@ -136,6 +136,10 @@ type VisualUIEvent = { kind: 'event'; id: string; items: object; key?: string } 
   | { event: 'change'; value?: unknown }
 );
 
+type VisualUIPlacementEdit = {
+  [K in keyof VisualUIPlacement]-?: { op: 'placement'; name: K; value?: VisualUIPlacement[K] };
+}[keyof VisualUIPlacement];
+
 type VisualUIEdit =
   | { op: 'property' | 'binding' | 'event'; id: string; name: string; value?: unknown }
   | {
@@ -146,30 +150,18 @@ type VisualUIEdit =
       part?: string;
       value?: VisualUIStyleValue;
     }
-  | {
-      op: 'placement';
-      name: keyof VisualUIPlacement;
-      value?: VisualUIPlacement[keyof VisualUIPlacement];
-    }
+  | VisualUIPlacementEdit
   | { op: 'classes'; id: string; value?: string[] }
   | { op: 'assets'; value?: Record<string, CustomAsset> }
   | { op: 'appearance'; value?: VisualUIAppearance }
   | { op: 'add'; id: string; parent: string; value: VisualUIControl; index?: number }
   | { op: 'move'; id: string; parent: string; index?: number }
   | { op: 'remove'; id: string }
-  | {
-      op: 'restore';
-      target:
-        | 'property'
-        | 'style'
-        | 'event'
-        | 'binding'
-        | 'classes'
-        | 'assets'
-        | 'appearance'
-        | 'placement';
-      id?: string;
-      name?: string;
-      state?: string;
-      part?: string;
-    };
+  | ({ op: 'restore'; value?: never } & VisualUIRestoreTarget);
+
+type VisualUIRestoreTarget =
+  | { target: 'property' | 'event' | 'binding'; id: string; name: string }
+  | { target: 'style'; id: string; name: string; state?: string; part?: string }
+  | { target: 'placement'; name: keyof VisualUIPlacement }
+  | { target: 'classes'; id: string }
+  | { target: 'assets' | 'appearance' };
